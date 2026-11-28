@@ -226,7 +226,7 @@ export default async function PostPage({ params }: Props) {
             )}
             <PostPageClient
                 // website_url: 글 페이지는 지금까지 홈페이지 열을 읽지 않아 늘 null 이었다. 화면을 바꾸지 않으려 그대로 둔다.
-                lawyer={{ id: lawyer.id, name: lawyer.name, slug: lawyer.slug, specialty: lawyer.specialty || [], region: lawyer.region || "", bio: lawyer.bio || "", brand_color: lawyer.brand_color || "#3563AE", office_name: lawyer.office_name || "", experience_years: lawyer.experience_years || 0, profile_image_url: lawyer.profile_image_url || "", phone: lawyer.phone || null, website_url: null }}
+                lawyer={{ id: lawyer.id, name: lawyer.name, slug: lawyer.slug, specialty: lawyer.specialty || [], region: lawyer.region || "", bio: lawyer.bio || "", brand_color: lawyer.brand_color || "#3563AE", office_name: lawyer.office_name || "", office_address: lawyer.office_address || "", experience_years: lawyer.experience_years || 0, profile_image_url: lawyer.profile_image_url || "", phone: lawyer.phone || null, website_url: null }}
                 post={{ id: post.id, title: parsedTitle, slug: post.slug || post.id, body: parsedBody, meta_description: parsedMeta, tags: post.tags || [], schema_markup: post.schema_markup, created_at: post.published_at || post.created_at, cover_image: cover?.url || null, cover_alt: cover?.alt || "", card_news_slides: cardNews.slides.length > 0 ? cardNews.slides : undefined, card_news_cover_image: cardNews.coverImage }}
                 relatedPosts={relatedPosts}
             />
