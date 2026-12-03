@@ -16,7 +16,9 @@ const C = { accent: "#004AAD", accentSub: "#00377F", ink: "#071526", gray: "#485
 
 export default function OfferPay({ code, offer, prices }: { code: string; offer: ClientOffer; prices: Prices }) {
     const search = useSearchParams();
-    const [mode, setMode] = useState<Mode | null>(null);
+    // 한 번에 결제 상품이 없는 조건은 매월 결제 하나뿐이므로 처음부터 고른 상태로 둔다
+    const single = !prices.lump;
+    const [mode, setMode] = useState<Mode | null>(single ? "monthly" : null);
     const [name, setName] = useState(offer.client);
     const [email, setEmail] = useState("");
     const [phone, setPhone] = useState("");
@@ -39,7 +41,7 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
     }, [search]);
 
     const kind = mode === "monthly" ? "plan" : "pack";
-    const productId = mode === "monthly" ? prices.monthly.id : prices.lump.id;
+    const productId = mode === "monthly" ? prices.monthly.id : prices.lump?.id || "";
     const product = mode ? resolveProduct(kind, productId) : null;
     const party = { name: name.trim(), email: email.trim(), ...(phone.trim() ? { phone: phone.trim() } : {}) };
     const paper = useMemo(() => (product ? buildContract({ product, party, agreedAt: new Date() }) : null),
@@ -47,7 +49,8 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
         [mode, party.name, party.email, party.phone]);
     const emailOk = isValidEmail(email);
     const ready = !!mode && name.trim().length >= 2 && emailOk && agreed;
-    const payAmount = mode === "monthly" ? prices.monthly.price : mode === "lump" ? prices.lump.price : 0;
+    const payAmount = mode === "monthly" ? prices.monthly.price : mode === "lump" && prices.lump ? prices.lump.price : 0;
+    const count = prices.monthly.count;
 
     const body = () => JSON.stringify({ kind, productId, name, email, phone, offerCode: code });
 
@@ -110,7 +113,7 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
                 successUrl: `${origin}/pay/${code}/done?mode=monthly&plan=${prices.monthly.id}&customerKey=${customerKey}&contract=${contractId}`,
                 failUrl,
             }).catch(onError);
-        } else {
+        } else if (prices.lump) {
             const orderId = `otp_${prices.lump.id}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
             toss.requestPayment("카드", {
                 amount: prices.lump.price,
@@ -139,14 +142,14 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
                         <span className="text-5xl sm:text-7xl font-extrabold tracking-tight leading-none">{supplyMan}</span>
                         <span className="text-xl sm:text-2xl font-bold mb-1">만원 / 월</span>
                     </div>
-                    <p className="mt-3 text-sm text-[#E1EBFA]">부가세 별도 · 랜딩페이지 제작, 홈페이지 개편, 유튜브 편집 비용은 따로 받지 않습니다</p>
+                    <p className="mt-3 text-sm text-[#E1EBFA]">{offer.note || "부가세 별도"}</p>
                 </div>
             </header>
 
             <div className="max-w-3xl mx-auto px-4 sm:px-6 -mt-8 pb-24 space-y-5">
                 {/* 1. 결제 방식 */}
-                <Card step="1" title="결제 방식 고르기">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Card step="1" title={single ? "결제 방식" : "결제 방식 고르기"}>
+                    <div className={`grid grid-cols-1 gap-3 ${single ? "" : "sm:grid-cols-2"}`}>
                         <Choice
                             active={mode === "monthly"}
                             onClick={() => { setMode("monthly"); setAgreed(false); }}
@@ -154,11 +157,11 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
                             price={`월 ${won(prices.monthly.price)}`}
                             lines={[
                                 `오늘 첫 달분을 결제하고, 매월 같은 날 자동 결제`,
-                                `${prices.monthly.count}회 결제 뒤 자동 결제 끝`,
+                                count ? `${count}회 결제 뒤 자동 결제 끝` : "해지할 때까지 1개월 단위로 자동 연장(다음 결제일 7일 전까지 해지 통보)",
                                 `공급가 월 ${won(prices.monthly.supply)} + 부가세 ${won(prices.monthly.vat)}`,
                             ]}
                         />
-                        <Choice
+                        {prices.lump && <Choice
                             active={mode === "lump"}
                             onClick={() => { setMode("lump"); setAgreed(false); }}
                             title={`${offer.months}개월 한 번에`}
@@ -168,9 +171,9 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
                                 "자동 결제 없음",
                                 `공급가 ${won(prices.lump.supply)} + 부가세 ${won(prices.lump.vat)}`,
                             ]}
-                        />
+                        />}
                     </div>
-                    <p className="mt-3 text-xs" style={{ color: C.gray }}>두 방식 모두 {offer.months}개월 합계 금액은 같습니다(부가세 포함 {won(prices.lump.price)}).</p>
+                    {prices.lump && <p className="mt-3 text-xs" style={{ color: C.gray }}>두 방식 모두 {offer.months}개월 합계 금액은 같습니다(부가세 포함 {won(prices.lump.price)}).</p>}
                 </Card>
 
                 {/* 포함 업무 */}
@@ -244,8 +247,8 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
                     </button>
                     <p className="mt-3 text-center text-xs leading-relaxed" style={{ color: C.gray }}>
                         {mode === "monthly"
-                            ? `카드를 등록하면 오늘 ${won(prices.monthly.price)}이 결제되고, 다음 달부터 같은 날 자동 결제됩니다(총 ${prices.monthly.count}회).`
-                            : mode === "lump" ? `${won(prices.lump.price)}이 한 번 결제되고 자동 결제는 없습니다.` : "토스페이먼츠 카드 결제"}
+                            ? `카드를 등록하면 오늘 ${won(prices.monthly.price)}이 결제되고, 다음 달부터 같은 날 자동 결제됩니다${count ? `(총 ${count}회)` : "(해지할 때까지)"}.`
+                            : mode === "lump" && prices.lump ? `${won(prices.lump.price)}이 한 번 결제되고 자동 결제는 없습니다.` : "토스페이먼츠 카드 결제"}
                     </p>
                 </div>
 

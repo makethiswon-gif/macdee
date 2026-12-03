@@ -28,7 +28,6 @@ export const CREDIT_PACKS: Record<string, CreditPack> = {
     halfyear120: { id: "halfyear120", name: "콘텐츠 120회", credits: 120, price: 13200000, supplyPrice: 12000000, vat: 1200000, months: 6, monthlyPrice: 2000000 },
     // 2026-11-09 법률사무소 준일 전용: 3개월 월 40회(총 120회), 월 250만 원 × 3 = 750만 원(부가세 별도) → 카드 825만 원 한 번에
     junil3m: { id: "junil3m", name: "준일 3개월 (한 번에 결제)", credits: 120, price: 8250000, supplyPrice: 7500000, vat: 750000, months: 3, monthlyPrice: 2500000, offer: "junil" },
-    parkyunhee3m: { id: "parkyunhee3m", name: "박윤희 3개월 (한 번에 결제)", credits: 60, price: 8250000, supplyPrice: 7500000, vat: 750000, months: 3, monthlyPrice: 2500000, offer: "parkyunhee" },
 };
 
 export type CreditPackId = keyof typeof CREDIT_PACKS;

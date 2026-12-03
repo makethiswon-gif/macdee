@@ -95,17 +95,16 @@ export const OFFER_PLANS: MtoPlan[] = [
         offer: "junil",
     },
     {
-        // 2026-12-03 변호사 박윤희 법률사무소: 스탠다드 월 250만 원(부가세 별도), 월 20회. 매월 결제를 고르면 3회 결제 후 자동 종료.
+        // 2026-12-03 변호사 박윤희 법률사무소: 스탠다드 월 250만 원(부가세 별도), 월 20회. 기간 없이 1개월 단위 자동 연장(대표 지시).
         id: "parkyunhee-monthly",
-        name: "박윤희 3개월 (매월 결제)",
-        desc: "월 20회 · 3개월",
+        name: "박윤희 스탠다드 (매월 결제)",
+        desc: "월 20회 · 매월 자동 연장",
         perMonth: 20,
         supplyPrice: 2500000,
         vat: 250000,
         price: 2750000,
         features: [],
         popular: false,
-        months: 3,
         offer: "parkyunhee",
     },
 ];
