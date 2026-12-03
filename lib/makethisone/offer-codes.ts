@@ -3,6 +3,7 @@
 // 브라우저 코드(client component)에서 import 하지 않는다.
 const OFFER_CODES: Record<string, string> = {
     "junil-q7m4x2": "junil",
+    "parkyunhee-l6s2f9": "parkyunhee",
 };
 
 export function offerIdByCode(code: string | null | undefined): string | null {
