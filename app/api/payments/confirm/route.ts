@@ -4,6 +4,9 @@ import { TOSS_API_URL, getTossAuthHeader } from "@/lib/billing/config";
 import { getCreditPack } from "@/lib/billing/one-time";
 import { finalizeContract, loadContract } from "@/lib/makethisone/contract-server";
 import nodemailer from "nodemailer";
+// 토스페이먼츠 API 키 접근 정책이 싱가포르(sin1, 프로젝트 기본 지역) 요청을 막는다(2026-12-03 22:01 차단 알림).
+// 토스를 부르는 경로만 서울(icn1)에서 돌게 한다.
+export const preferredRegion = "icn1";
 
 // POST: 일회성(단건) 결제 승인 + 기록 (수동 처리용 — 자동 크레딧 반영 없음)
 export async function POST(request: Request) {
