@@ -2,6 +2,13 @@
   "regions": [
     "sin1"
   ],
+  "functions": {
+    "app/api/makethisone/issue/route.ts": { "regions": ["icn1"] },
+    "app/api/billing/issue/route.ts": { "regions": ["icn1"] },
+    "app/api/payments/confirm/route.ts": { "regions": ["icn1"] },
+    "app/api/admin/billing/charge/route.ts": { "regions": ["icn1"] },
+    "app/api/cron/recurring-billing/route.ts": { "regions": ["icn1"] }
+  },
   "crons": [
     {
       "path": "/api/cron/daily-magazine",
