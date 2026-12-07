@@ -34,6 +34,8 @@ import { assertSubscriptionReady, SubscriptionUnavailableError } from "@/lib/ai/
 // 그래도 끊기면 한 단계 낮은 노력(xhigh → high)으로 한 번만 자동으로 다시 쓴다(lib/blog-images/paid-operation.ts paidBatchRequest).
 // 구독·스트리밍 경로는 예전 한도(96,000) 그대로다.
 export const maxDuration = 800;
+/** 클로드 블로그 글쓰기(quick) 원고의 노력 단계 — 블로그 발행(BLOG_EFFORT xhigh)보다 한 단계 낮다. */
+const QUICK_EFFORT = "high" as const;
 const BATCH_MANUSCRIPT_MAX_TOKENS = 128_000;
 
 // 본문 하단 '기준일' 표기용 (KST)
@@ -49,7 +51,10 @@ export async function POST(request: Request) {
     let responseUsage: ReturnType<typeof usageFromProvider> | undefined;
     let retryUsage: ReturnType<typeof usageFromProvider>[] = [];
     try {
-        const { content: contentInput, source, field, profileId, topic, attemptId, confirmPaid, recoverOnly, engine: engineInput, async: asyncRequest } = await request.json();
+        const { content: contentInput, source, field, profileId, topic, attemptId, confirmPaid, recoverOnly, engine: engineInput, async: asyncRequest, quick: quickInput } = await request.json();
+        // 2026-12-07: '클로드 블로그 글쓰기' 화면(quick)은 화면에서 바로 기다리므로 xhigh(실측 원고 호출만 10분 25초) 대신 high 로 쓰고,
+        // 그 화면에서 쓰지 않는 표지·2번 핵심 정리 이미지 설계를 빼서 출력을 줄인다. 블로그 발행 화면(async)은 그대로.
+        const quick = quickInput === true && asyncRequest !== true;
         // 2026-09-29: engine=subscription 이면 API 대신 대표 PC 의 클로드 구독 작업기로 보낸다(lib/ai/subscription-relay.ts).
         const engine = parseClaudeEngine(engineInput);
         if (recoverOnly != null && typeof recoverOnly !== "boolean") return NextResponse.json({ error: "복구 요청 형식을 확인해주세요." }, { status: 400 });
@@ -134,7 +139,7 @@ ${specialty.length ? `- 취급 분야(전문등록 자격 표기가 아님): ${s
                     const dna = getWritingDNA(profile.id as string, (profile.dna_salt as string) || "", topic || "");
                     dnaBlock = dnaDirective(dna);
                     dnaInfo = { voice: dna.voice.name, heading: dna.heading.name, structure: dna.structure.name, imageCount: dna.imageCount };
-                    if (coverEnabled) {
+                    if (coverEnabled && !quick) {
                         const editorialProfile: EditorialProfile = { id: profile.id as string, lawyerName: cleanName, officeName: office, jobTitle: (title || "").trim(),
                             phone: (profile.phone as string) || "", website: (profile.website as string) || "", brandColor: (profile.brand_color as string) || "",
                             dnaSalt: (profile.dna_salt as string) || "", specialty, profileImages: [], officeImages: [], logoImage: "" };
@@ -281,7 +286,7 @@ ${trustBlock}
             : fieldLine ? `${fieldLine}[작성할 내용]\n${content}` : content;
 
         const attempt = paidAttempt(attemptId, confirmPaid);
-        const operationId = engineOperationId(paidId("blog-manuscript-v18", { content, source: rewrite ? sourceText : "", field, profileId, topic, attempt, cover: !!coverLayout }), engine);
+        const operationId = engineOperationId(paidId("blog-manuscript-v18", { content, source: rewrite ? sourceText : "", field, profileId, topic, attempt, cover: !!coverLayout, ...(quick ? { quick: true } : {}) }), engine);
         // 작업기가 꺼져 있으면 유료 작업 잠금을 걸기 전에 알린다. 복구는 저장 응답만 읽으므로 작업기가 필요 없다.
         if (engine === "subscription" && recoverOnly !== true) await assertSubscriptionReady();
         // 블로그 발행 화면(async:true)의 API 경로는 Message Batches 로 맡긴다 — 12~13분 걸리는 xhigh 원고가 함수 한도(800초)에서 끊기지 않게.
@@ -291,13 +296,13 @@ ${trustBlock}
             model: BLOG_WRITING_MODEL,
             max_tokens: batch ? BATCH_MANUSCRIPT_MAX_TOKENS : 96000,
             thinking: { type: "adaptive" as const },
-            output_config: { effort: BLOG_EFFORT },
+            output_config: { effort: quick ? QUICK_EFFORT : BLOG_EFFORT },
             system: systemPrompt,
             messages: [{ role: "user" as const, content: userMessage }],
         };
         // Batch 는 45분 넘게 멈추면 취소 후 새로 맡기고(과금 없음), 본문이 출력 한도에서 끊기면 한 단계 낮은 노력으로 한 번 다시 쓴다(과금됨).
         // 끊김 판단은 아래 완성 판정과 같다: 본문이 닫히지 않은 채 max_tokens 로 멈춘 응답. 거절(refusal)은 다시 쓰지 않는다.
-        const retry = { cutRetryEffort: lowerEffort(BLOG_EFFORT),
+        const retry = { cutRetryEffort: lowerEffort(quick ? QUICK_EFFORT : BLOG_EFFORT),
             isCut: (message: unknown) => { const p = readManuscriptResponse(message as Parameters<typeof readManuscriptResponse>[0]); return p.truncated && !p.complete && !p.refusal; } };
         let superseded: SupersededAttempt[] = [];
         const { data, reused, elapsedMs } = batch

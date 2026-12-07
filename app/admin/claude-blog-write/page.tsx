@@ -571,7 +571,7 @@ export default function ClaudeBlogWritePage() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 credentials: "include",
-                body: JSON.stringify({ content: contentToUse, field: fieldToUse, ...(profileId ? { profileId } : {}) }),
+                body: JSON.stringify({ content: contentToUse, field: fieldToUse, quick: true, ...(profileId ? { profileId } : {}) }),
             });
             const data = await res.json();
             if (!res.ok) {
@@ -889,7 +889,7 @@ export default function ClaudeBlogWritePage() {
                     {loading ? (
                         <>
                             <Loader2 size={16} className="animate-spin" />
-                            {loadingStep === "topic" ? "주제·세부 키워드 고르는 중… (20초 안팎)" : "글을 쓰는 중… (최대 1~2분)"}
+                            {loadingStep === "topic" ? "주제·세부 키워드 고르는 중… (20초 안팎)" : "글을 쓰는 중… (3~6분 걸립니다)"}
                         </>
                     ) : (
                         <>
