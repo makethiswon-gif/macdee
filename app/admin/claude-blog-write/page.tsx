@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { toNaverHtml } from "@/lib/blog-naver-html";
+import { toNaverCleanHtml, NAVER_FIRM_STYLES, type NaverDecor } from "@/lib/blog-naver-clean";
 import { copyBlogHtml } from "@/lib/blog-publish-workflow";
-import { PenLine, Sparkles, Copy, Check, Loader2, RefreshCw, Lightbulb, ExternalLink } from "lucide-react";
+import { PenLine, Sparkles, Copy, Check, Loader2, RefreshCw, Lightbulb, ExternalLink, Wand2 } from "lucide-react";
+
+const FIRM_KEY = "macdee:naver-firm-style";
 
 interface TopicSuggestion {
     fieldId: string;
@@ -409,6 +411,21 @@ export default function ClaudeBlogWritePage() {
     const [topicsLoading, setTopicsLoading] = useState(false);
     const [topicsError, setTopicsError] = useState("");
     const [selectedField, setSelectedField] = useState("divorce");
+    // 네이버 깔끔 양식(2026-12-07): 로펌 색·꾸밈 설계(인용구·강조)·네이버 제목·태그
+    const [firmId, setFirmId] = useState("default");
+    const [decor, setDecor] = useState<NaverDecor | null>(null);
+    const [naverTitle, setNaverTitle] = useState("");
+    const [tags, setTags] = useState<string[]>([]);
+    const [decorating, setDecorating] = useState(false);
+    const [decorError, setDecorError] = useState("");
+    const [copiedKey, setCopiedKey] = useState("");
+
+    useEffect(() => {
+        const saved = localStorage.getItem(FIRM_KEY);
+        if (saved && NAVER_FIRM_STYLES.some((f) => f.id === saved)) setFirmId(saved);
+    }, []);
+    const firm = NAVER_FIRM_STYLES.find((f) => f.id === firmId) || NAVER_FIRM_STYLES[0];
+    const naverHtml = useMemo(() => (body ? toNaverCleanHtml(body, { title, firm, decor }) : ""), [body, title, firm, decor]);
 
     const todayKey = useMemo(() => new Intl.DateTimeFormat("sv-SE", {
         timeZone: "Asia/Seoul",
@@ -482,6 +499,8 @@ export default function ClaudeBlogWritePage() {
             }
             setTitle(data.title || "");
             setBody(data.body || "");
+            setDecor(null); setNaverTitle(""); setTags([]);
+            if (data.body) void runDecorate(data.title || "", data.body);
         } catch {
             setError("네트워크 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
         } finally {
@@ -489,16 +508,55 @@ export default function ClaudeBlogWritePage() {
         }
     };
 
+    // 원고는 그대로 두고, 네이버에 올릴 때의 인용구·강조 문장·제목·태그만 정한다(/api/admin/claude-blog-write/decorate).
+    const runDecorate = async (t = title, b = body) => {
+        if (!b.trim()) return;
+        setDecorating(true);
+        setDecorError("");
+        try {
+            const res = await fetch("/api/admin/claude-blog-write/decorate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({ title: t, body: b }),
+            });
+            const data = await res.json();
+            if (!res.ok) { setDecorError(data.error || "꾸밈 설계에 실패했습니다. 구조만 적용됩니다."); return; }
+            setDecor(data.decor || null);
+            setNaverTitle(data.naverTitle || "");
+            setTags(Array.isArray(data.tags) ? data.tags : []);
+        } catch {
+            setDecorError("꾸밈 설계 중 오류가 발생했습니다. 구조만 적용됩니다.");
+        } finally {
+            setDecorating(false);
+        }
+    };
+
     const handleCopyStyled = async () => {
         setStyledCopied(false);
         setError("");
         try {
-            await copyBlogHtml(toNaverHtml(body, title));
+            await copyBlogHtml(naverHtml);
             setStyledCopied(true);
             setTimeout(() => setStyledCopied(false), 2000);
         } catch {
             setError("서식 복사에 실패했습니다. 브라우저를 Chrome으로 열어보세요.");
         }
+    };
+
+    const copyText = async (key: string, text: string) => {
+        try {
+            await navigator.clipboard.writeText(text);
+            setCopiedKey(key);
+            setTimeout(() => setCopiedKey(""), 2000);
+        } catch {
+            setError("복사에 실패했습니다.");
+        }
+    };
+
+    const chooseFirm = (id: string) => {
+        setFirmId(id);
+        localStorage.setItem(FIRM_KEY, id);
     };
 
     const handleCopy = async () => {
@@ -528,6 +586,7 @@ export default function ClaudeBlogWritePage() {
         ].filter(Boolean).join("\n\n"));
         setTitle("");
         setBody("");
+        setDecor(null); setNaverTitle(""); setTags([]);
         setError("");
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
@@ -706,11 +765,12 @@ export default function ClaudeBlogWritePage() {
                         <div className="flex items-center gap-2">
                             <button
                                 onClick={handleCopyStyled}
-                                title="소제목·형광펜·밑줄이 적용된 상태로 네이버에 붙여넣어집니다"
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#3563AE] hover:bg-[#2d559a] text-white text-[12px] rounded-lg transition-colors"
+                                disabled={!naverHtml}
+                                title="번호 상자 소제목·짧은 문단·강조색·인용구가 적용된 상태로 네이버 본문에 붙여넣어집니다"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#3563AE] hover:bg-[#2d559a] disabled:opacity-50 text-white text-[12px] rounded-lg transition-colors"
                             >
                                 {styledCopied ? <Check size={13} /> : <Copy size={13} />}
-                                {styledCopied ? "복사됨" : "네이버용 복사 (서식 포함)"}
+                                {styledCopied ? "복사됨" : "네이버 양식 복사"}
                             </button>
                             <button
                                 onClick={handleCopy}
@@ -738,6 +798,80 @@ export default function ClaudeBlogWritePage() {
                             rows={24}
                             className="w-full px-3.5 py-3 bg-[#0B0F1A] border border-[#1A2035] rounded-lg text-[14px] text-[#D1D5DE] leading-[1.8] focus:outline-none focus:border-[#3563AE] transition-colors resize-y"
                         />
+                    </div>
+
+                    {/* 네이버 깔끔 양식 */}
+                    <div className="mt-6 pt-5 border-t border-[#1A2035]">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3">
+                            <div className="flex items-center gap-2.5">
+                                <span className="text-[13px] font-medium text-white">네이버 양식</span>
+                                {decorating ? (
+                                    <span className="inline-flex items-center gap-1 text-[11px] text-[#9CA3B0]"><Loader2 size={12} className="animate-spin" /> 인용구·강조 문장 고르는 중…</span>
+                                ) : decor ? (
+                                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400">
+                                        인용구 {(decor.hook ? 1 : 0) + (decor.keys?.length || 0) + (decor.summary ? 1 : 0)} · 강조 {decor.marks?.length || 0}
+                                    </span>
+                                ) : (
+                                    <span className="text-[11px] text-[#6B7280]">구조만 적용(인용구·강조 없음)</span>
+                                )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <label className="text-[11px] text-[#6B7280]">로펌 색</label>
+                                <span className="w-3.5 h-3.5 rounded-sm" style={{ backgroundColor: firm.labelBg }} />
+                                <select
+                                    value={firmId}
+                                    onChange={(e) => chooseFirm(e.target.value)}
+                                    className="px-2 py-1.5 bg-[#0B0F1A] border border-[#1A2035] rounded-lg text-[12px] text-white focus:outline-none focus:border-[#3563AE]"
+                                >
+                                    {NAVER_FIRM_STYLES.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+                                </select>
+                                <button
+                                    onClick={() => runDecorate()}
+                                    disabled={decorating || !body.trim()}
+                                    title="본문을 고친 뒤 인용구·강조 문장·제목·태그를 다시 고릅니다"
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1A2035] hover:bg-[#222a44] disabled:opacity-50 text-[#9CA3B0] hover:text-white text-[12px] rounded-lg transition-colors"
+                                >
+                                    <Wand2 size={13} /> 꾸밈 다시
+                                </button>
+                            </div>
+                        </div>
+                        {decorError && <p className="text-[12px] text-amber-400 mb-3">{decorError}</p>}
+
+                        {(naverTitle || tags.length > 0) && (
+                            <div className="grid gap-2 mb-3">
+                                {naverTitle && (
+                                    <div className="flex items-center gap-2 bg-[#0B0F1A] border border-[#1A2035] rounded-lg px-3 py-2">
+                                        <span className="text-[11px] text-[#6B7280] shrink-0">네이버 제목</span>
+                                        <span className="text-[13px] text-white flex-1 min-w-0 truncate">{naverTitle}</span>
+                                        <span className={`text-[11px] shrink-0 ${[...naverTitle].length === 30 ? "text-emerald-400" : "text-amber-400"}`}>{[...naverTitle].length}자</span>
+                                        <button onClick={() => copyText("title", naverTitle)} className="text-[11px] text-[#6B94E0] hover:text-white shrink-0">{copiedKey === "title" ? "복사됨" : "복사"}</button>
+                                    </div>
+                                )}
+                                {tags.length > 0 && (
+                                    <div className="flex items-center gap-2 bg-[#0B0F1A] border border-[#1A2035] rounded-lg px-3 py-2">
+                                        <span className="text-[11px] text-[#6B7280] shrink-0">태그</span>
+                                        <span className="text-[12px] text-[#D1D5DE] flex-1 min-w-0 truncate">{tags.map((t) => `#${t}`).join(" ")}</span>
+                                        <button onClick={() => copyText("tags", tags.join(","))} className="text-[11px] text-[#6B94E0] hover:text-white shrink-0">{copiedKey === "tags" ? "복사됨" : "복사"}</button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        <p className="text-[12px] text-[#9CA3B0] leading-relaxed mb-3">
+                            네이버 글쓰기 본문에 붙여넣기(Ctrl+V) → 본문을 한 번 클릭하고 <b className="text-white">Ctrl+A 두 번</b> → 글꼴 <b className="text-white">마루부리</b>.
+                            네이버가 붙여넣은 글의 글꼴은 나눔고딕·명조만 받아들여 이 한 번은 직접 바꿔야 합니다. 인용구는 기본형(큰따옴표)으로 들어갑니다.
+                        </p>
+                        {naverHtml && (
+                            <div className="rounded-lg bg-white p-6 max-h-[640px] overflow-y-auto naver-clean-preview" dangerouslySetInnerHTML={{ __html: naverHtml }} />
+                        )}
+                        <style>{`
+                            .naver-clean-preview { color:#222; font-family:'MaruBuri','Nanum Myeongjo',serif; max-width:740px; }
+                            .naver-clean-preview p { margin:0; }
+                            .naver-clean-preview table td { padding:6px 14px; }
+                            .naver-clean-preview blockquote { margin:18px 0; padding:14px 22px; text-align:center; font-family:'Nanum Myeongjo',serif; font-size:19px; color:#333; border:0; }
+                            .naver-clean-preview blockquote::before { content:'\\201C'; display:block; font-size:34px; line-height:1; color:#bbb; }
+                            .naver-clean-preview hr { border:0; border-top:1px solid #ddd; margin:22px 0; }
+                        `}</style>
                     </div>
                 </div>
             )}
