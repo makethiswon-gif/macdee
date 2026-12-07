@@ -30,6 +30,23 @@ export const NAVER_FIRM_STYLES: NaverFirmStyle[] = [
     { id: "axis", label: "액시스 오승준", labelBg: "#333333", accent: "#700001" },
 ];
 
+/** 맥디 변호사 프로필(사무소 이름)로 로펌 색을 고른다. 못 찾으면 null. */
+export function firmStyleForOffice(officeName: string): NaverFirmStyle | null {
+    const o = (officeName || "").replace(/\s+/g, "");
+    const rules: Array<[RegExp, string]> = [[/양영/, "yangyoung"], [/정음/, "jeongeum"], [/카라/, "calla"], [/준일/, "junil"], [/그날/, "geunal"], [/아이엘/, "innovatelaw"], [/액시스/, "axis"]];
+    const hit = rules.find(([re]) => re.test(o));
+    return hit ? NAVER_FIRM_STYLES.find((f) => f.id === hit[1]) || null : null;
+}
+
+/** 사진 자리: 맨 위 · 중반(가운데 소제목 앞) · 끝(마지막 문단 뒤). 붙여넣는 HTML 에는 넣지 않고 미리보기 표시용으로만 쓴다. */
+export type NaverImageSlot = "top" | "middle" | "end";
+
+/** 중반 사진이 들어갈 소제목 번호(소제목이 둘 이상일 때만). 6개 → 4번, 7개 → 4번, 5개 → 3번. */
+export function middleHeadingNo(body: string, title?: string): number | null {
+    const n = naverBlocks(body, title).filter((b) => b.type === "h").length;
+    return n >= 2 ? Math.floor(n / 2) + 1 : null;
+}
+
 export type NaverMarkStyle = "accent" | "gray" | "underline" | "bold";
 
 /** 꾸밈 설계(naver-autopost edits.json 과 같은 모양). 문장은 본문에 있는 그대로여야 자리를 찾는다. */
@@ -144,7 +161,7 @@ function headBox(no: number, text: string, labelBg: string): string {
  * 네이버 스마트에디터 붙여넣기용 HTML(본문만 — 제목은 편집기 제목 칸에 따로 넣는다).
  * decor 가 없으면 구조(번호 상자·짧은 문단·빈 줄·가운데 리드)만 만든다.
  */
-export function toNaverCleanHtml(body: string, opts: { title?: string; firm?: NaverFirmStyle; decor?: NaverDecor | null } = {}): string {
+export function toNaverCleanHtml(body: string, opts: { title?: string; firm?: NaverFirmStyle; decor?: NaverDecor | null; imageMarker?: (slot: NaverImageSlot) => string } = {}): string {
     const firm = opts.firm || NAVER_FIRM_STYLES[0];
     const decor = opts.decor || {};
     const blocks: Block[] = naverBlocks(body, opts.title);
@@ -175,9 +192,13 @@ export function toNaverCleanHtml(body: string, opts: { title?: string; firm?: Na
 
     const marks = decor.marks || [];
     const out: string[] = [];
+    const marker = opts.imageMarker;
+    const midNo = marker ? middleHeadingNo(body, opts.title) : null;
+    if (marker) out.push(marker("top"));
     for (const b of blocks) {
         switch (b.type) {
             case "h":
+                if (marker && b.no === midNo) out.push(marker("middle"));
                 out.push(headBox(b.no, b.text, firm.labelBg));
                 break;
             case "p": {
@@ -200,6 +221,7 @@ export function toNaverCleanHtml(body: string, opts: { title?: string; firm?: Na
     }
     // 끝의 빈 줄은 붙여넣은 뒤 이어 쓸 자리로 하나만 남긴다
     while (out.length > 1 && out[out.length - 1] === BLANK && out[out.length - 2] === BLANK) out.pop();
+    if (marker) out.push(marker("end"));
     return `<div>${out.join("")}</div>`;
 }
 

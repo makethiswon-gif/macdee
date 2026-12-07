@@ -1,11 +1,28 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { toNaverCleanHtml, NAVER_FIRM_STYLES, type NaverDecor } from "@/lib/blog-naver-clean";
+import { toNaverCleanHtml, NAVER_FIRM_STYLES, firmStyleForOffice, middleHeadingNo, type NaverDecor, type NaverImageSlot } from "@/lib/blog-naver-clean";
+import { pasteImagePlan, pasteImageSets, copyImageToClipboard, type PasteImage } from "@/lib/naver-paste-images";
 import { copyBlogHtml } from "@/lib/blog-publish-workflow";
-import { PenLine, Sparkles, Copy, Check, Loader2, RefreshCw, Lightbulb, ExternalLink, Wand2 } from "lucide-react";
+import { PenLine, Sparkles, Copy, Check, Loader2, RefreshCw, Lightbulb, ExternalLink, Wand2, ImagePlus, X } from "lucide-react";
 
 const FIRM_KEY = "macdee:naver-firm-style";
+const PROFILE_KEY = "macdee:claude-blog-profile";
+
+interface WriterProfile {
+    id: string;
+    lawyerName: string;
+    officeName: string;
+    fields: string[];
+}
+
+function profileLabel(p: WriterProfile): string {
+    const name = (p.lawyerName || "").trim();
+    if (!name || name === p.officeName || /^(?:법무법인|법률사무소)$/.test(name) || p.officeName.includes(name)) return p.officeName || name;
+    return `${name} · ${p.officeName}`;
+}
+
+const SLOT_LABEL: Record<NaverImageSlot, string> = { top: "맨 위", middle: "중반", end: "글 끝" };
 
 interface TopicSuggestion {
     fieldId: string;
@@ -419,13 +436,49 @@ export default function ClaudeBlogWritePage() {
     const [decorating, setDecorating] = useState(false);
     const [decorError, setDecorError] = useState("");
     const [copiedKey, setCopiedKey] = useState("");
+    // 변호사(맥디 blog_profiles) 선택 — 생성에 프로필(작성 줄·전화·문체)을 넘기고, 로펌 색·붙여넣을 사진을 정한다
+    const [profiles, setProfiles] = useState<WriterProfile[]>([]);
+    const [profileId, setProfileId] = useState("");
+    const [imageSetId, setImageSetId] = useState("");
+    const [extraImages, setExtraImages] = useState<PasteImage[]>([]);
+    const [imageError, setImageError] = useState("");
 
     useEffect(() => {
         const saved = localStorage.getItem(FIRM_KEY);
         if (saved && NAVER_FIRM_STYLES.some((f) => f.id === saved)) setFirmId(saved);
+        fetch("/api/admin/blog-settings", { credentials: "include" })
+            .then((r) => r.json())
+            .then((d) => {
+                const list: WriterProfile[] = (Array.isArray(d.profiles) ? d.profiles : [])
+                    .filter((p: WriterProfile) => p.officeName && !/^(?:TestLawyer|FixTest)$/.test(p.lawyerName))
+                    .map((p: WriterProfile) => ({ id: p.id, lawyerName: p.lawyerName, officeName: p.officeName, fields: p.fields || [] }));
+                setProfiles(list);
+                const savedProfile = localStorage.getItem(PROFILE_KEY);
+                if (savedProfile && list.some((p) => p.id === savedProfile)) setProfileId(savedProfile);
+            })
+            .catch(() => { /* 목록을 못 읽어도 프로필 없이 쓸 수 있다 */ });
     }, []);
     const firm = NAVER_FIRM_STYLES.find((f) => f.id === firmId) || NAVER_FIRM_STYLES[0];
+    const profile = profiles.find((p) => p.id === profileId) || null;
+    const imageSets = useMemo(() => pasteImageSets(profileId), [profileId]);
+    const imagePlan = useMemo(() => (profileId ? pasteImagePlan(profileId, `${field} ${title}`, imageSetId || undefined) : null), [profileId, field, title, imageSetId]);
+    // 붙일 사진 순서(번호) — 자리별 사진 다음에 직접 추가한 사진
+    const pasteList = useMemo(() => [
+        ...(imagePlan?.slots || []).map((s) => ({ ...s.image, slot: s.slot as NaverImageSlot | null })),
+        ...extraImages.map((img) => ({ ...img, slot: null as NaverImageSlot | null })),
+    ], [imagePlan, extraImages]);
+    const midNo = useMemo(() => (body ? middleHeadingNo(body, title) : null), [body, title]);
     const naverHtml = useMemo(() => (body ? toNaverCleanHtml(body, { title, firm, decor }) : ""), [body, title, firm, decor]);
+    // 미리보기에만 사진 자리 표시(붙여넣는 HTML 에는 넣지 않는다)
+    const previewHtml = useMemo(() => {
+        if (!body) return "";
+        if (!imagePlan) return naverHtml;
+        return toNaverCleanHtml(body, {
+            title, firm, decor,
+            imageMarker: (slot) => pasteList.map((img, i) => ({ img, no: i + 1 })).filter(({ img }) => img.slot === slot)
+                .map(({ img, no }) => `<div class="naver-img-slot"><img src="${img.url}" alt=""><span>사진 ${no} · ${img.label}</span></div>`).join(""),
+        });
+    }, [body, title, firm, decor, imagePlan, naverHtml, pasteList]);
 
     const todayKey = useMemo(() => new Intl.DateTimeFormat("sv-SE", {
         timeZone: "Asia/Seoul",
@@ -490,7 +543,7 @@ export default function ClaudeBlogWritePage() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 credentials: "include",
-                body: JSON.stringify({ content, field }),
+                body: JSON.stringify({ content, field, ...(profileId ? { profileId } : {}) }),
             });
             const data = await res.json();
             if (!res.ok) {
@@ -557,6 +610,44 @@ export default function ClaudeBlogWritePage() {
     const chooseFirm = (id: string) => {
         setFirmId(id);
         localStorage.setItem(FIRM_KEY, id);
+    };
+
+    const chooseProfile = (id: string) => {
+        setProfileId(id);
+        setImageSetId("");
+        if (id) localStorage.setItem(PROFILE_KEY, id); else localStorage.removeItem(PROFILE_KEY);
+        const p = profiles.find((x) => x.id === id);
+        const style = p ? firmStyleForOffice(p.officeName) : null;
+        if (style) chooseFirm(style.id);
+    };
+
+    const copyImage = async (key: string, url: string) => {
+        setImageError("");
+        try {
+            await copyImageToClipboard(url);
+            setCopiedKey(`img:${key}`);
+            setTimeout(() => setCopiedKey(""), 2500);
+        } catch (e) {
+            setImageError(`사진 복사에 실패했습니다${e instanceof Error && e.message ? `(${e.message})` : ""}. Chrome에서 열거나, 사진을 새 탭으로 열어 오른쪽 클릭 → 이미지 복사를 쓰세요.`);
+        }
+    };
+
+    const addExtraImages = (files: FileList | null) => {
+        if (!files?.length) return;
+        const added = [...files].filter((f) => f.type.startsWith("image/")).map((f, i) => ({
+            key: `extra-${Date.now()}-${i}`,
+            label: f.name.replace(/\.[^.]+$/, "").slice(0, 30) || "추가 사진",
+            url: URL.createObjectURL(f),
+        }));
+        setExtraImages((prev) => [...prev, ...added]);
+    };
+
+    const removeExtraImage = (key: string) => {
+        setExtraImages((prev) => {
+            const hit = prev.find((x) => x.key === key);
+            if (hit) URL.revokeObjectURL(hit.url);
+            return prev.filter((x) => x.key !== key);
+        });
     };
 
     const handleCopy = async () => {
@@ -695,6 +786,28 @@ export default function ClaudeBlogWritePage() {
 
             {/* Input */}
             <div className="bg-[#0F1320] border border-[#1A2035] rounded-xl p-5 space-y-4">
+                <div>
+                    <label className="block text-[12px] font-medium text-[#9CA3B0] mb-1.5">
+                        변호사 <span className="text-[#4B5563]">(선택 — 작성 줄·대표번호·문체·로펌 색·붙일 사진이 정해집니다)</span>
+                    </label>
+                    <select
+                        value={profileId}
+                        onChange={(e) => chooseProfile(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-[#0B0F1A] border border-[#1A2035] rounded-lg text-[14px] text-white focus:outline-none focus:border-[#3563AE] transition-colors"
+                    >
+                        <option value="">선택 안 함 (변호사 정보 없이 쓰기)</option>
+                        {profiles.map((p) => <option key={p.id} value={p.id}>{profileLabel(p)}</option>)}
+                    </select>
+                    {profile && profile.fields.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                            <span className="text-[11px] text-[#6B7280]">담당 분야</span>
+                            {profile.fields.map((f) => (
+                                <button key={f} onClick={() => setField(f)} className={`px-2 py-0.5 rounded-full text-[11px] transition-colors ${field === f ? "bg-[#3563AE] text-white" : "bg-[#1A2035] text-[#9CA3B0] hover:text-white"}`}>{f}</button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
                 <div>
                     <label className="block text-[12px] font-medium text-[#9CA3B0] mb-1.5">
                         분야 / 사건 유형 <span className="text-[#4B5563]">(선택)</span>
@@ -857,12 +970,78 @@ export default function ClaudeBlogWritePage() {
                             </div>
                         )}
 
+                        {/* 사진 붙여넣기 — 네이버는 글과 섞인 사진을 받지 않아 한 장씩 클립보드로 넘긴다 */}
+                        <div className="mb-3 bg-[#0B0F1A] border border-[#1A2035] rounded-lg p-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                <span className="text-[12px] font-medium text-white">사진 붙여넣기</span>
+                                <div className="flex items-center gap-2">
+                                    {imageSets.length > 0 && (
+                                        <>
+                                            <label className="text-[11px] text-[#6B7280]">사진 세트</label>
+                                            <select
+                                                value={imagePlan?.setId || ""}
+                                                onChange={(e) => setImageSetId(e.target.value)}
+                                                className="px-2 py-1 bg-[#0F1320] border border-[#1A2035] rounded-lg text-[12px] text-white focus:outline-none focus:border-[#3563AE]"
+                                            >
+                                                {imageSets.map((st) => <option key={st.id} value={st.id}>{st.label}</option>)}
+                                            </select>
+                                        </>
+                                    )}
+                                    <label className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#1A2035] hover:bg-[#222a44] text-[#9CA3B0] hover:text-white text-[11px] rounded-lg cursor-pointer transition-colors">
+                                        <ImagePlus size={12} /> 사진 추가
+                                        <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addExtraImages(e.target.files); e.target.value = ""; }} />
+                                    </label>
+                                </div>
+                            </div>
+                            {pasteList.length === 0 ? (
+                                <p className="text-[11px] text-[#6B7280] leading-relaxed">
+                                    {profileId ? "이 변호사는 미리 만든 사진 세트가 없습니다." : "변호사를 고르면 그 사무소 사진 세트가 자리별로 나옵니다."} &lsquo;사진 추가&rsquo;로 가진 사진을 넣으면 같은 방식으로 붙일 수 있습니다.
+                                </p>
+                            ) : (
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                    {pasteList.map((img, i) => (
+                                        <div key={img.key} className="bg-[#0F1320] border border-[#1A2035] rounded-lg overflow-hidden">
+                                            <div className="relative aspect-[4/5] bg-[#05070d]">
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img src={img.url} alt={img.label} className="w-full h-full object-cover" loading="lazy" />
+                                                <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/70 text-[10px] text-white">사진 {i + 1}</span>
+                                                {!img.slot && (
+                                                    <button onClick={() => removeExtraImage(img.key)} className="absolute top-1.5 right-1.5 p-0.5 rounded bg-black/70 text-white" title="빼기"><X size={11} /></button>
+                                                )}
+                                            </div>
+                                            <div className="p-2 space-y-1.5">
+                                                <p className="text-[11px] text-[#D1D5DE] truncate">{img.label}</p>
+                                                <p className="text-[10px] text-[#6B7280]">
+                                                    {img.slot === "middle" && midNo ? `${midNo}번 소제목 앞` : img.slot ? SLOT_LABEL[img.slot] : "원하는 자리"}
+                                                    {img.ai ? " · AI 활용 켜기" : ""}
+                                                </p>
+                                                <button
+                                                    onClick={() => copyImage(img.key, img.url)}
+                                                    className="w-full inline-flex items-center justify-center gap-1 px-2 py-1.5 bg-[#3563AE] hover:bg-[#2d559a] text-white text-[11px] rounded-md transition-colors"
+                                                >
+                                                    {copiedKey === `img:${img.key}` ? <Check size={12} /> : <Copy size={12} />}
+                                                    {copiedKey === `img:${img.key}` ? "복사됨 — Ctrl+V" : "사진 복사"}
+                                                </button>
+                                                {img.link && (
+                                                    <button onClick={() => copyText(`link:${img.key}`, img.link || "")} className="w-full text-[10px] text-[#6B94E0] hover:text-white">
+                                                        {copiedKey === `link:${img.key}` ? "복사됨" : `사진 링크 복사 (${img.link.replace(/^tel:/, "전화 ")})`}
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                            {imageError && <p className="text-[11px] text-amber-400 mt-2">{imageError}</p>}
+                        </div>
+
                         <p className="text-[12px] text-[#9CA3B0] leading-relaxed mb-3">
-                            네이버 글쓰기 본문에 붙여넣기(Ctrl+V) → 본문을 한 번 클릭하고 <b className="text-white">Ctrl+A 두 번</b> → 글꼴 <b className="text-white">마루부리</b>.
+                            ① <b className="text-white">네이버 양식 복사</b> → 네이버 글쓰기 본문에 붙여넣기(Ctrl+V) → 본문을 한 번 클릭하고 <b className="text-white">Ctrl+A 두 번</b> → 글꼴 <b className="text-white">마루부리</b>.
                             네이버가 붙여넣은 글의 글꼴은 나눔고딕·명조만 받아들여 이 한 번은 직접 바꿔야 합니다. 인용구는 기본형(큰따옴표)으로 들어갑니다.
+                            {pasteList.length > 0 && <> ② 아래 미리보기의 사진 자리마다 그 줄 끝을 클릭 → <b className="text-white">사진 복사</b> → Ctrl+V. 네이버가 사진을 직접 올립니다. &lsquo;AI 활용 켜기&rsquo; 사진은 붙인 뒤 사진을 눌러 AI 활용을 켜고, 링크가 있는 사진은 사진을 눌러 링크를 넣습니다.</>}
                         </p>
-                        {naverHtml && (
-                            <div className="rounded-lg bg-white p-6 max-h-[640px] overflow-y-auto naver-clean-preview" dangerouslySetInnerHTML={{ __html: naverHtml }} />
+                        {previewHtml && (
+                            <div className="rounded-lg bg-white p-6 max-h-[640px] overflow-y-auto naver-clean-preview" dangerouslySetInnerHTML={{ __html: previewHtml }} />
                         )}
                         <style>{`
                             .naver-clean-preview { color:#222; font-family:'MaruBuri','Nanum Myeongjo',serif; max-width:740px; }
@@ -871,6 +1050,9 @@ export default function ClaudeBlogWritePage() {
                             .naver-clean-preview blockquote { margin:18px 0; padding:14px 22px; text-align:center; font-family:'Nanum Myeongjo',serif; font-size:19px; color:#333; border:0; }
                             .naver-clean-preview blockquote::before { content:'\\201C'; display:block; font-size:34px; line-height:1; color:#bbb; }
                             .naver-clean-preview hr { border:0; border-top:1px solid #ddd; margin:22px 0; }
+                            .naver-clean-preview .naver-img-slot { display:flex; align-items:center; gap:12px; margin:14px 0; padding:8px; border:2px dashed #3563AE; border-radius:8px; background:#f3f7ff; font-family:Pretendard,sans-serif; }
+                            .naver-clean-preview .naver-img-slot img { width:56px; height:70px; object-fit:cover; border-radius:4px; }
+                            .naver-clean-preview .naver-img-slot span { font-size:13px; font-weight:700; color:#1d3f7a; }
                         `}</style>
                     </div>
                 </div>
