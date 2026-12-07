@@ -442,6 +442,10 @@ export default function ClaudeBlogWritePage() {
     const [imageSetId, setImageSetId] = useState("");
     const [extraImages, setExtraImages] = useState<PasteImage[]>([]);
     const [imageError, setImageError] = useState("");
+    // 작성할 내용을 비우면 분야만으로 주제를 자동으로 고른다(/api/admin/claude-blog-write/auto-topic)
+    const [loadingStep, setLoadingStep] = useState<"" | "topic" | "write">("");
+    const [autoTopic, setAutoTopic] = useState<{ keyword: string; subKeywords: string[]; reason: string } | null>(null);
+    const [autoPicked, setAutoPicked] = useState<string[]>([]);
 
     useEffect(() => {
         const saved = localStorage.getItem(FIRM_KEY);
@@ -531,19 +535,43 @@ export default function ClaudeBlogWritePage() {
     const inRange = charCount >= 3000 && charCount <= 3500;
 
     const handleGenerate = async () => {
-        if (!content.trim()) {
-            setError("작성할 내용을 입력해주세요.");
+        if (!content.trim() && !field.trim() && !(profile && profile.fields.length > 0)) {
+            setError("분야를 고르거나 작성할 내용을 적어주세요.");
             return;
         }
         setLoading(true);
         setError("");
         setCopied(false);
         try {
+            let contentToUse = content.trim();
+            let fieldToUse = field.trim();
+            if (!contentToUse) {
+                // 내용이 비어 있으면 네이버 자동완성 세부 키워드·최근 글을 보고 전환이 잘 되는 주제를 먼저 고른다
+                setLoadingStep("topic");
+                setAutoTopic(null);
+                const tr = await fetch("/api/admin/claude-blog-write/auto-topic", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "include",
+                    body: JSON.stringify({ field: fieldToUse, avoid: autoPicked, ...(profileId ? { profileId } : {}) }),
+                });
+                const td = await tr.json();
+                if (!tr.ok || !td.content) {
+                    setError(td.error || "주제를 자동으로 고르지 못했습니다.");
+                    return;
+                }
+                contentToUse = td.content;
+                setContent(td.content);
+                if (!fieldToUse && td.field) { fieldToUse = td.field; setField(td.field); }
+                setAutoTopic({ keyword: td.topic?.keyword || "", subKeywords: td.topic?.subKeywords || [], reason: td.topic?.reason || "" });
+                if (td.topic?.topic) setAutoPicked((prev) => [...prev, td.topic.topic].slice(-10));
+            }
+            setLoadingStep("write");
             const res = await fetch("/api/admin/claude-blog-write", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 credentials: "include",
-                body: JSON.stringify({ content, field, ...(profileId ? { profileId } : {}) }),
+                body: JSON.stringify({ content: contentToUse, field: fieldToUse, ...(profileId ? { profileId } : {}) }),
             });
             const data = await res.json();
             if (!res.ok) {
@@ -558,6 +586,7 @@ export default function ClaudeBlogWritePage() {
             setError("네트워크 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
         } finally {
             setLoading(false);
+            setLoadingStep("");
         }
     };
 
@@ -823,18 +852,30 @@ export default function ClaudeBlogWritePage() {
 
                 <div>
                     <label className="block text-[12px] font-medium text-[#9CA3B0] mb-1.5">
-                        작성할 내용 <span className="text-red-400">*</span>
+                        작성할 내용 <span className="text-[#4B5563]">(비워 두면 분야에 맞춰 상담으로 이어질 주제·세부 키워드를 자동으로 고릅니다)</span>
                     </label>
                     <textarea
                         value={content}
                         onChange={(e) => setContent(e.target.value)}
                         rows={9}
                         placeholder={
-                            "사건 개요, 쟁점, 결과, 강조하고 싶은 점 등을 자유롭게 적어주세요.\n\n예) 음주운전 2회 적발된 의뢰인. 면허취소에 형사처벌까지 걱정. 초범 아니라 실형 가능성. 결국 벌금형으로 마무리함. 빨리 변호사 선임한 게 컸음. 양형자료 준비가 핵심이었다는 점 강조하고 싶음."
+                            "비워 두면 분야(또는 변호사 담당 분야)만으로 주제를 자동으로 고릅니다.\n\n직접 쓰려면 사건 개요, 쟁점, 결과, 강조하고 싶은 점 등을 적어주세요.\n예) 음주운전 2회 적발된 의뢰인. 면허취소에 형사처벌까지 걱정. 초범 아니라 실형 가능성. 결국 벌금형으로 마무리함. 빨리 변호사 선임한 게 컸음. 양형자료 준비가 핵심이었다는 점 강조하고 싶음."
                         }
                         className="w-full px-3.5 py-3 bg-[#0B0F1A] border border-[#1A2035] rounded-lg text-[14px] text-white placeholder-[#4B5563] leading-relaxed focus:outline-none focus:border-[#3563AE] transition-colors resize-y"
                     />
                 </div>
+
+                {autoTopic && (
+                    <div className="bg-[#0B0F1A] border border-[#1A2035] rounded-lg px-3 py-2 text-[12px] leading-relaxed">
+                        <span className="text-[#6B7280]">자동 주제</span>{" "}
+                        <b className="text-white">{autoTopic.keyword}</b>
+                        {autoTopic.subKeywords.length > 0 && <span className="text-[#9CA3B0]"> · 세부 키워드 {autoTopic.subKeywords.join(", ")}</span>}
+                        {autoTopic.reason && <p className="text-[#6B7280] mt-0.5">{autoTopic.reason}</p>}
+                        <button onClick={() => { setContent(""); setAutoTopic(null); }} disabled={loading} className="mt-1 text-[11px] text-[#6B94E0] hover:text-white disabled:opacity-50">
+                            내용 비우기 (다시 누르면 다른 주제로)
+                        </button>
+                    </div>
+                )}
 
                 {error && (
                     <p className="text-[13px] text-red-400">{error}</p>
@@ -848,12 +889,12 @@ export default function ClaudeBlogWritePage() {
                     {loading ? (
                         <>
                             <Loader2 size={16} className="animate-spin" />
-                            글을 쓰는 중… (최대 1~2분)
+                            {loadingStep === "topic" ? "주제·세부 키워드 고르는 중… (20초 안팎)" : "글을 쓰는 중… (최대 1~2분)"}
                         </>
                     ) : (
                         <>
                             <Sparkles size={16} />
-                            글 생성하기
+                            {content.trim() ? "글 생성하기" : "주제 자동 선택 + 글 생성"}
                         </>
                     )}
                 </button>
