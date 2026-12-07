@@ -332,7 +332,10 @@ ${trustBlock}
         // 2026-11-10 대표 지시: Claude 원고를 OpenAI(lib/ai/blog-polish.ts)가 한 번 더 윤문해 AI 티를 지운다.
         // 기준일·전화 줄은 윤문 뒤에 붙여 바뀌지 않게 하고, 윤문이 실패하거나 검사(사실·구조·분량·어미)에 걸리면 Claude 원고를 그대로 쓴다.
         // 함수 한도(800초) 안에 남은 시간만큼만 기다린다.
-        const polish = await polishBlogBody(manuscript, [], Math.min(240_000, 780_000 - (Date.now() - requestStarted)));
+        // 2026-12-07 대표 지시 "gpt 윤문 빼고": 클로드 블로그 글쓰기 화면(quick)은 윤문 없이 Claude 원고 그대로(블로그 발행 화면은 윤문 유지).
+        const polish = quick
+            ? { text: manuscript, polished: false, model: "", reason: "클로드 블로그 글쓰기는 윤문 생략" }
+            : await polishBlogBody(manuscript, [], Math.min(240_000, 780_000 - (Date.now() - requestStarted)));
         const body = appendBlogPhoneContact(`${polish.text}\n\n${footer}`, phoneContact);
         const draftBody = appendBlogPhoneContact(`${manuscript}\n\n${footer}`, phoneContact);
         const charCount = body.replace(/\s/g, "").length; // 공백 제외 글자 수
