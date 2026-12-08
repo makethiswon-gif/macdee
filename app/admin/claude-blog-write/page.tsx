@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toNaverCleanHtml, ownTextToMarkdown, NAVER_FIRM_STYLES, firmStyleForOffice, type NaverDecor, type NaverImageSlot } from "@/lib/blog-naver-clean";
-import { pasteImagePlan, pasteImageSets, copyStitchedImagesToClipboard, type PasteImage } from "@/lib/naver-paste-images";
+import { pasteImagePlan, pasteImageSets, profilePhotoPlan, copyStitchedImagesToClipboard, type PasteImage } from "@/lib/naver-paste-images";
 import { copyBlogHtml } from "@/lib/blog-publish-workflow";
 import { PenLine, Sparkles, Copy, Check, Loader2, RefreshCw, Lightbulb, ExternalLink, Wand2, ImagePlus, X } from "lucide-react";
 
@@ -451,6 +451,10 @@ export default function ClaudeBlogWritePage() {
     const [imageError, setImageError] = useState("");
     const [stitchSlot, setStitchSlot] = useState<StitchSlot>("top");
     const [stitching, setStitching] = useState(false);
+    // 미리 만든 세트가 없는 변호사는 프로필에 넣어 둔 실제 사진에서 고른다(장수만 받아 두고 사진은 한 장씩 받는다)
+    const [photoCounts, setPhotoCounts] = useState<{ id: string; profile: number; office: number } | null>(null);
+    const [photoSeed, setPhotoSeed] = useState(0);
+    const [droppedPhotos, setDroppedPhotos] = useState<string[]>([]);
     // 작성할 내용을 비우면 분야만으로 주제를 자동으로 고른다(/api/admin/claude-blog-write/auto-topic)
     const [loadingStep, setLoadingStep] = useState<"" | "topic" | "write">("");
     const [autoTopic, setAutoTopic] = useState<{ keyword: string; subKeywords: string[]; reason: string } | null>(null);
@@ -477,11 +481,28 @@ export default function ClaudeBlogWritePage() {
     const profile = profiles.find((p) => p.id === profileId) || null;
     const imageSets = useMemo(() => pasteImageSets(profileId), [profileId]);
     const imagePlan = useMemo(() => (profileId ? pasteImagePlan(profileId, `${field} ${title}`, imageSetId || undefined) : null), [profileId, field, title, imageSetId]);
-    // 이어 붙일 사진 순서(위에서 아래로) — 세트 사진(분야 소개·절차·변호사 카드·상담 안내) 다음에 직접 추가한 사진
+    useEffect(() => {
+        setDroppedPhotos([]);
+        setPhotoSeed(0);
+        if (!profileId || pasteImageSets(profileId).length > 0) return;
+        let alive = true;
+        fetch(`/api/admin/blog-profiles/photo?id=${encodeURIComponent(profileId)}`, { credentials: "include" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => { if (alive && d) setPhotoCounts({ id: profileId, profile: Number(d.profile) || 0, office: Number(d.office) || 0 }); })
+            .catch(() => { /* 사진을 못 읽으면 '사진 추가'만 쓴다 */ });
+        return () => { alive = false; };
+    }, [profileId]);
+    const profilePhotos = useMemo(() => {
+        if (imagePlan || !photoCounts || photoCounts.id !== profileId) return [];
+        return profilePhotoPlan(profileId, photoCounts, `${field} ${title}`, photoSeed).filter((img) => !droppedPhotos.includes(img.key));
+    }, [imagePlan, photoCounts, profileId, field, title, photoSeed, droppedPhotos]);
+    const profilePhotoTotal = photoCounts && photoCounts.id === profileId ? photoCounts.profile + photoCounts.office : 0;
+    // 이어 붙일 사진 순서(위에서 아래로) — 세트 사진(분야 소개·절차·변호사 카드·상담 안내) 또는 프로필 사진 다음에 직접 추가한 사진
     const pasteList = useMemo(() => [
-        ...(imagePlan?.slots || []).map((s) => ({ ...s.image, extra: false })),
-        ...extraImages.map((img) => ({ ...img, extra: true })),
-    ], [imagePlan, extraImages]);
+        ...(imagePlan?.slots || []).map((s) => ({ ...s.image, extra: false, profile: false })),
+        ...profilePhotos.map((img) => ({ ...img, extra: false, profile: true })),
+        ...extraImages.map((img) => ({ ...img, extra: true, profile: false })),
+    ], [imagePlan, profilePhotos, extraImages]);
     const stitchAi = pasteList.some((img) => img.ai);
     const stitchLink = pasteList.find((img) => img.link)?.link || "";
     const naverHtml = useMemo(() => (body ? toNaverCleanHtml(body, { title, firm, decor }) : ""), [body, title, firm, decor]);
@@ -1099,6 +1120,15 @@ export default function ClaudeBlogWritePage() {
                             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                                 <span className="text-[12px] font-medium text-white">사진 붙여넣기</span>
                                 <div className="flex items-center gap-2">
+                                    {!imagePlan && profilePhotoTotal > 1 && (
+                                        <button
+                                            onClick={() => { setPhotoSeed((n) => n + 1); setDroppedPhotos([]); }}
+                                            title="프로필에 넣어 둔 사진에서 다시 고릅니다"
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#1A2035] hover:bg-[#222a44] text-[#9CA3B0] hover:text-white text-[11px] rounded-lg transition-colors"
+                                        >
+                                            <RefreshCw size={12} /> 다른 사진 ({profilePhotoTotal}장 중)
+                                        </button>
+                                    )}
                                     {imageSets.length > 0 && (
                                         <>
                                             <label className="text-[11px] text-[#6B7280]">사진 세트</label>
@@ -1119,7 +1149,7 @@ export default function ClaudeBlogWritePage() {
                             </div>
                             {pasteList.length === 0 ? (
                                 <p className="text-[11px] text-[#6B7280] leading-relaxed">
-                                    {profileId ? "이 변호사는 미리 만든 사진 세트가 없습니다." : "변호사를 고르면 그 사무소 사진 세트가 나옵니다."} &lsquo;사진 추가&rsquo;로 가진 사진을 넣으면 순서대로 한 장으로 이어 붙입니다.
+                                    {!profileId ? "변호사를 고르면 그 변호사 프로필 사진이 나옵니다." : profilePhotoTotal > 0 ? "고른 사진을 모두 뺐습니다. '다른 사진'을 누르면 다시 고릅니다." : "이 변호사 프로필에 넣어 둔 사진이 없습니다."} &lsquo;사진 추가&rsquo;로 가진 사진을 넣으면 순서대로 한 장으로 이어 붙입니다.
                                 </p>
                             ) : (
                                 <>
@@ -1130,8 +1160,8 @@ export default function ClaudeBlogWritePage() {
                                                     {/* eslint-disable-next-line @next/next/no-img-element */}
                                                     <img src={img.url} alt={img.label} className="w-full h-full object-cover" loading="lazy" />
                                                     <span className="absolute top-1 left-1 px-1 py-0.5 rounded bg-black/70 text-[10px] text-white">{i + 1}</span>
-                                                    {img.extra && (
-                                                        <button onClick={() => removeExtraImage(img.key)} className="absolute top-1 right-1 p-0.5 rounded bg-black/70 text-white" title="빼기"><X size={11} /></button>
+                                                    {(img.extra || img.profile) && (
+                                                        <button onClick={() => (img.extra ? removeExtraImage(img.key) : setDroppedPhotos((prev) => [...prev, img.key]))} className="absolute top-1 right-1 p-0.5 rounded bg-black/70 text-white" title="빼기"><X size={11} /></button>
                                                     )}
                                                 </div>
                                                 <p className="px-1.5 py-1 text-[10px] text-[#9CA3B0] truncate" title={img.label}>{img.label}</p>

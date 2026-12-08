@@ -76,6 +76,31 @@ export function pasteImagePlan(profileId: string, topicText: string, setId?: str
 }
 
 /**
+ * 미리 만든 세트가 없는 변호사(2026-12-08): 맥디 변호사 프로필에 넣어 둔 실제 사진에서 글마다 돌려 고른다.
+ * 인물 → 사무실 → 인물 순 3장(사무실 사진이 없으면 인물 3장). 같은 제목·같은 seed 면 같은 사진. 사진은 /api/admin/blog-profiles/photo 가 한 장씩 준다.
+ */
+export function profilePhotoPlan(profileId: string, counts: { profile: number; office: number }, topicText: string, seed = 0): PasteImage[] {
+    const url = (kind: "profile" | "office", i: number) => `/api/admin/blog-profiles/photo?id=${encodeURIComponent(profileId)}&kind=${kind}&i=${i}`;
+    const P = counts.profile, O = counts.office;
+    if (P <= 0 && O <= 0) return [];
+    let h = hashOf(`${profileId}|${topicText}|${seed}`);
+    const next = (n: number) => { const v = h % n; h = Math.floor(h / n) + 0x9e3779b1 * (v + 1) >>> 0; return v; };
+    const people: number[] = [];
+    const want = Math.min(P, O > 0 ? 2 : 3);
+    for (let tries = 0; people.length < want && tries < 40; tries++) {
+        const i = next(P);
+        if (!people.includes(i)) people.push(i);
+    }
+    for (let i = 0; people.length < want; i++) if (!people.includes(i)) people.push(i);
+    const person = (i: number): PasteImage => ({ key: `profile-${i}`, label: `변호사 사진 ${i + 1}`, url: url("profile", i) });
+    const out: PasteImage[] = [];
+    if (people.length) out.push(person(people[0]));
+    if (O > 0) { const o = next(O); out.push({ key: `office-${o}`, label: `사무실 사진 ${o + 1}`, url: url("office", o) }); }
+    for (const i of people.slice(1)) out.push(person(i));
+    return out;
+}
+
+/**
  * 2026-12-08 대표 지시 "이미지는 한장으로 쭉 이어붙여줘": 사진들을 순서대로 세로로 이어 붙인 PNG 한 장.
  * 같은 날 실측 — 1440x7204 PNG 를 클립보드에서 Ctrl+V 하면 네이버가 잘림 없이 한 장으로 올린다(blogfiles.pstatic.net).
  * 폭은 가장 넓은 사진(최대 width)에 맞추고, 좁은 사진은 그 폭으로 늘린다. 캔버스 한 변 한계(약 3만 px)를 넘으면 폭을 줄인다.
