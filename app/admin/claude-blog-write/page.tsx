@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { toNaverCleanHtml, NAVER_FIRM_STYLES, firmStyleForOffice, type NaverDecor, type NaverImageSlot } from "@/lib/blog-naver-clean";
+import { toNaverCleanHtml, ownTextToMarkdown, NAVER_FIRM_STYLES, firmStyleForOffice, type NaverDecor, type NaverImageSlot } from "@/lib/blog-naver-clean";
 import { pasteImagePlan, pasteImageSets, copyStitchedImagesToClipboard, type PasteImage } from "@/lib/naver-paste-images";
 import { copyBlogHtml } from "@/lib/blog-publish-workflow";
 import { PenLine, Sparkles, Copy, Check, Loader2, RefreshCw, Lightbulb, ExternalLink, Wand2, ImagePlus, X } from "lucide-react";
@@ -420,6 +420,10 @@ const FALLBACK_TOPIC_FIELDS: TopicResponse["fields"] = [
 export default function ClaudeBlogWritePage() {
     const [field, setField] = useState("");
     const [content, setContent] = useState("");
+    // 2026-12-08 대표 지시: 글은 대표가 다 쓰고, 네이버 양식만 만든다(AI 호출 없음)
+    const [mode, setMode] = useState<"ai" | "own">("ai");
+    const [ownTitle, setOwnTitle] = useState("");
+    const [ownBody, setOwnBody] = useState("");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
 
@@ -597,6 +601,21 @@ export default function ClaudeBlogWritePage() {
             setLoading(false);
             setLoadingStep("");
         }
+    };
+
+    // 직접 쓴 글은 문장을 그대로 두고 구조(소제목·문단)만 양식이 읽는 모양으로 바꾼다. 인용구·강조는 '꾸밈 다시'를 눌렀을 때만(AI).
+    const handleOwnFormat = () => {
+        if (!ownBody.trim()) {
+            setError("본문을 적어 주세요.");
+            return;
+        }
+        setError("");
+        setCopied(false);
+        setTitle(ownTitle.trim());
+        setBody(ownTextToMarkdown(ownBody));
+        setDecor(null); setNaverTitle(""); setTags([]);
+        setDecorError("");
+        setTimeout(() => document.getElementById("claude-blog-result")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     };
 
     // 원고는 그대로 두고, 네이버에 올릴 때의 인용구·강조 문장·제목·태그만 정한다(/api/admin/claude-blog-write/decorate).
@@ -832,6 +851,18 @@ export default function ClaudeBlogWritePage() {
 
             {/* Input */}
             <div className="bg-[#0F1320] border border-[#1A2035] rounded-xl p-5 space-y-4">
+                <div className="inline-flex p-0.5 bg-[#0B0F1A] border border-[#1A2035] rounded-lg">
+                    {([["ai", "AI로 글 생성"], ["own", "내가 쓴 글 → 네이버 양식만"]] as const).map(([k, label]) => (
+                        <button
+                            key={k}
+                            onClick={() => { setMode(k); setError(""); }}
+                            className={`px-3.5 py-1.5 rounded-md text-[12px] font-medium transition-colors ${mode === k ? "bg-[#3563AE] text-white" : "text-[#9CA3B0] hover:text-white"}`}
+                        >
+                            {label}
+                        </button>
+                    ))}
+                </div>
+
                 <div>
                     <label className="block text-[12px] font-medium text-[#9CA3B0] mb-1.5">
                         변호사 <span className="text-[#4B5563]">(선택 — 작성 줄·대표번호·문체·로펌 색·붙일 사진이 정해집니다)</span>
@@ -854,6 +885,40 @@ export default function ClaudeBlogWritePage() {
                     )}
                 </div>
 
+                {mode === "own" ? (
+                    <>
+                        <div>
+                            <label className="block text-[12px] font-medium text-[#9CA3B0] mb-1.5">제목</label>
+                            <input
+                                type="text"
+                                value={ownTitle}
+                                onChange={(e) => setOwnTitle(e.target.value)}
+                                placeholder="네이버에 쓸 제목"
+                                className="w-full px-3.5 py-2.5 bg-[#0B0F1A] border border-[#1A2035] rounded-lg text-[14px] text-white placeholder-[#4B5563] focus:outline-none focus:border-[#3563AE] transition-colors"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-[12px] font-medium text-[#9CA3B0] mb-1.5">
+                                본문 <span className="text-[#4B5563]">(문장은 그대로 씁니다 — 문단 사이는 빈 줄, 소제목은 짧게 한 줄로 따로 두면 번호 상자 소제목이 됩니다)</span>
+                            </label>
+                            <textarea
+                                value={ownBody}
+                                onChange={(e) => setOwnBody(e.target.value)}
+                                rows={16}
+                                placeholder={"예)\n남편의 외도를 알게 된 뒤 가장 먼저 하는 일은 증거를 모으는 것입니다.\n\n상간자 소송 증거 수집\n\n카톡 대화를 몰래 보는 것만으로 처벌되지는 않지만, …"}
+                                className="w-full px-3.5 py-3 bg-[#0B0F1A] border border-[#1A2035] rounded-lg text-[14px] text-white placeholder-[#4B5563] leading-relaxed focus:outline-none focus:border-[#3563AE] transition-colors resize-y"
+                            />
+                        </div>
+                        {error && <p className="text-[13px] text-red-400">{error}</p>}
+                        <button
+                            onClick={handleOwnFormat}
+                            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#3563AE] hover:bg-[#2A4F8A] text-white text-[14px] font-medium rounded-lg transition-colors"
+                        >
+                            <Wand2 size={16} /> 네이버 양식 만들기
+                        </button>
+                        <p className="text-[11px] text-[#6B7280] leading-relaxed">AI를 쓰지 않아 바로 만들어집니다. 인용구·강조 문장·네이버 제목·태그가 필요하면 아래 결과에서 &lsquo;꾸밈 다시&rsquo;를 누르세요(문장은 그대로, 인용구 문구만 AI가 붙입니다).</p>
+                    </>
+                ) : (<>
                 <div>
                     <label className="block text-[12px] font-medium text-[#9CA3B0] mb-1.5">
                         분야 / 사건 유형 <span className="text-[#4B5563]">(선택)</span>
@@ -915,14 +980,15 @@ export default function ClaudeBlogWritePage() {
                         </>
                     )}
                 </button>
+                </>)}
             </div>
 
             {/* Output */}
             {(title || body) && (
-                <div className="mt-6 bg-[#0F1320] border border-[#1A2035] rounded-xl p-5">
+                <div id="claude-blog-result" className="mt-6 bg-[#0F1320] border border-[#1A2035] rounded-xl p-5">
                     <div className="flex items-center justify-between mb-4">
                         <div className="flex items-center gap-2.5">
-                            <span className="text-[13px] font-medium text-white">생성 결과</span>
+                            <span className="text-[13px] font-medium text-white">{mode === "own" ? "내 글" : "생성 결과"}</span>
                             <span
                                 className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${inRange
                                     ? "bg-emerald-500/15 text-emerald-400"

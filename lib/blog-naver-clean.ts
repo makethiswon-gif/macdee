@@ -88,6 +88,48 @@ type Block =
     | { type: "hr" };
 
 /** 원고(마크다운) → 블록. 제목 줄·끝의 기준일/작성 줄·전화 줄은 네이버 글에 넣지 않는다(naver-autopost md2plan 과 같음). */
+/** 소제목으로 볼 한 줄: 45자 이하, 문장부호·'~다/요/죠'로 끝나지 않고, 목록 줄(- · *)이 아님. */
+function isOwnHeadingLine(line: string): boolean {
+    const t = line.replace(/\*\*/g, "").trim();
+    return !!t && [...t].length <= 45 && !/[.,;:…!]["'”’)\]]*$/.test(t) && !/(?:다|요|죠)$/.test(t) && !/^[-*·]\s/.test(t);
+}
+
+/** 소제목 앞 번호·기호와 감싼 ** 를 뗀다(양식이 번호 상자를 따로 붙인다). */
+function stripOwnHeading(line: string): string {
+    return line.replace(/\*\*/g, "").trim()
+        .replace(/^(?:\d{1,2}[.)]|0\d\.?|[■□▶▷●○◆◇►]|Q\.|Q\s)\s*/, "")
+        .replace(/^\[(.+)\]$/, "$1")
+        .replace(/^\d{1,2}\s+(?=\S)/, "")
+        .trim();
+}
+
+/**
+ * 2026-12-08 대표 지시 "네이버용으로 양식만 만드는 버튼도 추가. 글 내가 다 쓰고":
+ * 대표가 직접 쓴 글(마크다운 아님)을 이 양식이 읽는 모양으로 바꾼다. 문장은 한 글자도 바꾸지 않는다.
+ *  - 이미 ## 소제목이 있으면 그대로 둔다.
+ *  - 빈 줄이 하나도 없으면 줄마다 문단으로 본다.
+ *  - 한 줄짜리 짧은 덩어리(isOwnHeadingLine)는 소제목. 덩어리 첫 줄이 번호·기호로 시작하는 짧은 줄이면 그 줄만 소제목으로 뗀다.
+ */
+export function ownTextToMarkdown(text: string): string {
+    const src = text.replace(/\r\n?/g, "\n").trim();
+    if (!src) return "";
+    if (/^#{1,6}\s/m.test(src)) return src;
+    const chunks = (/\n[ \t]*\n/.test(src) ? src.split(/\n[ \t]*\n+/) : src.split("\n"))
+        .map((c) => c.split("\n").map((l) => l.trim()).filter(Boolean)).filter((lines) => lines.length > 0);
+    const marked = (l: string) => /^(?:\d{1,2}[.)]|0\d|[■□▶▷●○◆◇►]|Q[.\s]|\[)/.test(l.replace(/\*\*/g, "").trim());
+    // 번호·기호가 없는 줄은 '~요?' 로 끝나면 본문 질문으로 본다("처벌받을까요?")
+    const headingLike = (lines: string[]) => lines.length === 1 && isOwnHeadingLine(lines[0]) && (marked(lines[0]) || !/요\?$/.test(lines[0]));
+    return chunks.map((lines, i) => {
+        // 소제목 바로 뒤에 또 소제목 모양이 오면 앞의 것은 본문 한 줄로 본다(번호·기호가 있으면 소제목 유지)
+        const next = chunks[i + 1];
+        if (headingLike(lines) && (marked(lines[0]) || !(next && headingLike(next)))) return `## ${stripOwnHeading(lines[0])}`;
+        if (lines.length > 1 && isOwnHeadingLine(lines[0]) && marked(lines[0])) {
+            return `## ${stripOwnHeading(lines[0])}\n\n${lines.slice(1).join("\n")}`;
+        }
+        return lines.join("\n");
+    }).join("\n\n");
+}
+
 export function naverBlocks(body: string, title?: string): Array<Extract<Block, { type: "h" | "p" | "list" }>> {
     let md = body.replace(/\r\n?/g, "\n").trim();
     const first = md.match(/^#{1,6}\s+(.+)\n/);
