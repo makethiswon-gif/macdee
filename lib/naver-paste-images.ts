@@ -76,6 +76,48 @@ export function pasteImagePlan(profileId: string, topicText: string, setId?: str
 }
 
 /**
+ * 2026-12-08 대표 지시 "이미지는 한장으로 쭉 이어붙여줘": 사진들을 순서대로 세로로 이어 붙인 PNG 한 장.
+ * 같은 날 실측 — 1440x7204 PNG 를 클립보드에서 Ctrl+V 하면 네이버가 잘림 없이 한 장으로 올린다(blogfiles.pstatic.net).
+ * 폭은 가장 넓은 사진(최대 width)에 맞추고, 좁은 사진은 그 폭으로 늘린다. 캔버스 한 변 한계(약 3만 px)를 넘으면 폭을 줄인다.
+ */
+export async function stitchImagesToPng(urls: string[], width = 1440): Promise<Blob> {
+    if (!urls.length) throw new Error("붙일 사진이 없습니다");
+    const bmps = await Promise.all(urls.map(async (url) => {
+        const res = await fetch(url, { mode: "cors" });
+        if (!res.ok) throw new Error(`사진을 받지 못했습니다(${res.status})`);
+        return createImageBitmap(await res.blob());
+    }));
+    try {
+        let w = Math.min(width, Math.max(...bmps.map((b) => b.width)));
+        const total = (ww: number) => bmps.reduce((sum, b) => sum + Math.round(b.height * (ww / b.width)), 0);
+        const MAX_H = 30000;
+        if (total(w) > MAX_H) w = Math.floor(w * (MAX_H / total(w)));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = total(w);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("그리기 실패");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.imageSmoothingQuality = "high";
+        let y = 0;
+        for (const b of bmps) {
+            const h = Math.round(b.height * (w / b.width));
+            ctx.drawImage(b, 0, y, w, h);
+            y += h;
+        }
+        return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("PNG 변환 실패"))), "image/png"));
+    } finally {
+        bmps.forEach((b) => b.close());
+    }
+}
+
+/** 이어 붙인 사진 한 장을 클립보드에 넣는다(사용자 클릭 직후 ClipboardItem 을 만들고 내용은 약속으로 넘긴다). */
+export async function copyStitchedImagesToClipboard(urls: string[]): Promise<void> {
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": stitchImagesToPng(urls) })]);
+}
+
+/**
  * 사진을 PNG 로 바꿔 클립보드에 넣는다(네이버 편집기에 Ctrl+V 하면 사진으로 올라간다).
  * 클릭 직후 ClipboardItem 을 만들어 두고 내용은 약속(Promise)으로 넘겨야 사용자 동작이 끊기지 않는다.
  */

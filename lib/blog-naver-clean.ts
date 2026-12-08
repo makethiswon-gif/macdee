@@ -28,12 +28,14 @@ export const NAVER_FIRM_STYLES: NaverFirmStyle[] = [
     { id: "geunal", label: "그날 이지은", labelBg: "#823f00", accent: "#823f00" },
     { id: "innovatelaw", label: "법무법인 아이엘", labelBg: "#6a5f00", accent: "#6a5f00" },
     { id: "axis", label: "액시스 오승준", labelBg: "#333333", accent: "#700001" },
+    // 2026-12-08 박윤희: 홈페이지·블로그 시안의 남색을 편집기 팔레트에서 고름(정음 #003960 과 겹치지 않게)
+    { id: "parkyunhee", label: "변호사 박윤희", labelBg: "#004e82", accent: "#004e82" },
 ];
 
 /** 맥디 변호사 프로필(사무소 이름)로 로펌 색을 고른다. 못 찾으면 null. */
 export function firmStyleForOffice(officeName: string): NaverFirmStyle | null {
     const o = (officeName || "").replace(/\s+/g, "");
-    const rules: Array<[RegExp, string]> = [[/양영/, "yangyoung"], [/정음/, "jeongeum"], [/카라/, "calla"], [/준일/, "junil"], [/그날/, "geunal"], [/아이엘/, "innovatelaw"], [/액시스/, "axis"]];
+    const rules: Array<[RegExp, string]> = [[/양영/, "yangyoung"], [/정음/, "jeongeum"], [/카라/, "calla"], [/준일/, "junil"], [/그날/, "geunal"], [/아이엘/, "innovatelaw"], [/액시스/, "axis"], [/박윤희/, "parkyunhee"]];
     const hit = rules.find(([re]) => re.test(o));
     return hit ? NAVER_FIRM_STYLES.find((f) => f.id === hit[1]) || null : null;
 }
