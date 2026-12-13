@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toNaverCleanHtml, ownTextToMarkdown, NAVER_FIRM_STYLES, firmStyleForOffice, type NaverDecor, type NaverImageSlot } from "@/lib/blog-naver-clean";
-import { pasteImagePlan, pasteImageSets, profilePhotoPlan, copyStitchedImagesToClipboard, type PasteImage } from "@/lib/naver-paste-images";
+import { pasteImagePlan, pasteImageSets, profilePhotoPlan, promoImagePlan, copyStitchedImagesToClipboard, type PasteImage } from "@/lib/naver-paste-images";
 import { copyBlogHtml } from "@/lib/blog-publish-workflow";
 import { PenLine, Sparkles, Copy, Check, Loader2, RefreshCw, Lightbulb, ExternalLink, Wand2, ImagePlus, X } from "lucide-react";
 
@@ -503,6 +503,8 @@ export default function ClaudeBlogWritePage() {
         if (imagePlan || !photoCounts || photoCounts.id !== profileId) return [];
         return profilePhotoPlan(profileId, photoCounts, `${field} ${title}`, photoSeed);
     }, [imagePlan, photoCounts, profileId, field, title, photoSeed]);
+    // 홍보 이미지 세트가 있는 변호사(박윤희): 분야 1장 + 소개·상담 1장을 글마다 돌려 고른다('다른 사진'이면 다시 고름)
+    const promoPhotos = useMemo(() => (profileId && !imagePlan ? promoImagePlan(profileId, `${field} ${title}`, photoSeed) : []), [profileId, imagePlan, field, title, photoSeed]);
     latestText.current = { title, body };
     const coverPhoto = profilePhotos.find((img) => img.key.startsWith("profile-"));
     const coverIndex = coverPhoto ? Number(coverPhoto.key.slice("profile-".length)) : -1;
@@ -542,17 +544,18 @@ export default function ClaudeBlogWritePage() {
         return () => { alive = false; clearTimeout(timer); };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [coverKey]);
-    // 붙일 순서: 표지(사진+제목) → 핵심 정리 → 사무실 사진. 카드가 아직 없으면 사진 그대로.
+    // 붙일 순서: 표지(사진+제목) → 핵심 정리 → 사무실 사진(홍보 이미지 세트가 있으면 사무실 사진 대신 홍보 2장). 카드가 아직 없으면 사진 그대로.
     const contentPhotos = useMemo(() => {
-        if (!profilePhotos.length) return [];
+        if (!profilePhotos.length && !promoPhotos.length) return [];
         const people = profilePhotos.filter((img) => img.key.startsWith("profile-"));
         const office = profilePhotos.filter((img) => img.key.startsWith("office-"));
         const first = people[0];
         const cover = first && coverCard?.key === coverKey ? { key: `cover-${first.key}`, label: "표지 · 글 제목", url: coverCard.url } : first;
         const info = infoCard && infoCard.key.startsWith(`${profileId}|`) ? { key: "info-card", label: "핵심 정리", url: infoCard.url } : null;
-        const rest = info ? (office.length ? office.slice(0, 1) : people.slice(1, 2)) : [...office, ...people.slice(1)];
+        const rest = promoPhotos.length ? promoPhotos
+            : info ? (office.length ? office.slice(0, 1) : people.slice(1, 2)) : [...office, ...people.slice(1)];
         return [cover, info, ...rest].filter((img): img is PasteImage => !!img).filter((img) => !droppedPhotos.includes(img.key));
-    }, [profilePhotos, coverCard, coverKey, infoCard, profileId, droppedPhotos]);
+    }, [profilePhotos, promoPhotos, coverCard, coverKey, infoCard, profileId, droppedPhotos]);
     const profilePhotoTotal = photoCounts && photoCounts.id === profileId ? photoCounts.profile + photoCounts.office : 0;
     // 이어 붙일 사진 순서(위에서 아래로) — 세트 사진(분야 소개·절차·변호사 카드·상담 안내) 또는 프로필 사진 다음에 직접 추가한 사진
     const pasteList = useMemo(() => [

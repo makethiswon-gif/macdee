@@ -75,6 +75,40 @@ export function pasteImagePlan(profileId: string, topicText: string, setId?: str
     };
 }
 
+/** 변호사 박윤희 법률사무소(blog_profiles.id) */
+export const PARK_YUNHEE_PROFILE_ID = "mxe56jokr4zzj";
+
+// 2026-12-13 대표 지시 "박윤희 이미지 반영": 홈페이지 A안 톤 홍보 이미지 20장(원본 C:/클로드/박윤희-블로그/홍보이미지, 소스 _src/cards.html).
+// 글마다 2장 — 글 분야에 맞는 1장 + 소개·상담 1장. 배경을 힉스필드로 만든 장(ai)은 붙인 뒤 'AI 활용'을 켠다.
+const PARK_PROMO: Record<number, { label: string; ai?: boolean }> = {
+    1: { label: "19년 부장검사" }, 2: { label: "주요 경력" }, 3: { label: "대검 형사4과장", ai: true }, 4: { label: "여성아동범죄조사부 부장검사" },
+    5: { label: "스토킹처벌법 벌칙 해설 집필", ai: true }, 6: { label: "좋은 성범죄 변호사의 3가지 조건" }, 7: { label: "스토킹 잠정조치", ai: true },
+    8: { label: "스토킹 피해자·피의자 대응" }, 9: { label: "스토킹은 연인 문제만이 아님", ai: true }, 10: { label: "아동학대 변호사의 역할", ai: true },
+    11: { label: "아동 권리와 교사·보호자 권익" }, 12: { label: "직접 상담·직접 변론" }, 13: { label: "상담은 단순한 청취가 아님" },
+    14: { label: "사건의 디테일", ai: true }, 15: { label: "부대변인 언론보도 대응", ai: true }, 16: { label: "인사말" }, 17: { label: "인사말 2" },
+    18: { label: "학력·자격" }, 19: { label: "상담 안내", ai: true }, 20: { label: "1:1 상담" },
+};
+const PARK_TOPIC_GROUPS: Array<{ match: RegExp; nums: number[] }> = [
+    { match: /스토킹|접근금지|잠정조치|교제폭력|집착|따라다|미행/, nums: [5, 7, 8, 9] },
+    { match: /아동|학대|교사|어린이집|유치원|보호자|훈육/, nums: [10, 11] },
+    { match: /./, nums: [3, 4, 6, 14] },
+];
+const PARK_INTRO = [1, 2, 12, 13, 15, 16, 17, 18, 19, 20];
+
+/** 홍보 이미지 세트가 있는 변호사면 글마다 돌려 고른 2장(분야 1 + 소개·상담 1). 없으면 빈 목록. 같은 제목·같은 seed 면 같은 사진. */
+export function promoImagePlan(profileId: string, topicText: string, seed = 0): PasteImage[] {
+    if (profileId !== PARK_YUNHEE_PROFILE_ID) return [];
+    const group = PARK_TOPIC_GROUPS.find((g) => g.match.test(topicText)) || PARK_TOPIC_GROUPS[PARK_TOPIC_GROUPS.length - 1];
+    const h = hashOf(`${profileId}|promo|${topicText}|${seed}`);
+    const a = group.nums[h % group.nums.length];
+    const b = PARK_INTRO[Math.floor(h / 7) % PARK_INTRO.length];
+    const img = (n: number): PasteImage => {
+        const id = String(n).padStart(2, "0");
+        return { key: `promo-${id}`, label: `홍보 ${id} · ${PARK_PROMO[n].label}`, url: `${BASE}/parkyunhee/promo-${id}.jpg`, ai: PARK_PROMO[n].ai };
+    };
+    return [img(a), img(b)];
+}
+
 /**
  * 미리 만든 세트가 없는 변호사(2026-12-08): 맥디 변호사 프로필에 넣어 둔 실제 사진에서 글마다 돌려 고른다.
  * 인물 → 사무실 → 인물 순 3장(사무실 사진이 없으면 인물 3장). 같은 제목·같은 seed 면 같은 사진. 사진은 /api/admin/blog-profiles/photo 가 한 장씩 준다.
