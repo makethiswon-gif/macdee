@@ -278,7 +278,11 @@ export function toNaverCleanHtml(body: string, opts: { title?: string; firm?: Na
                 out.push(headBox(b.no, b.text, firm.labelBg));
                 break;
             case "p": {
-                const center = [...b.text].length <= (b.lead ? CLEAN.leadMax : CLEAN.centerMax);
+                // 2026-12-14 대표 "이렇게 나오는 이유가 뭐지": 40자 이하 문단을 모두 가운데로 두니, 단계·나열 문장이 길이에 따라
+                // 가운데·왼쪽으로 들쭉날쭉했다. → 가운데는 소제목 바로 뒤 리드 문단과, 문장 통째 강조(꾸밈 marks)가 걸린 짧은 한 줄만.
+                const len = [...b.text].length;
+                const emphasized = marks.some((m) => { const n = plain(m.text); return !!n && b.text.includes(n) && [...n].length >= len * 0.6; });
+                const center = b.lead ? len <= CLEAN.leadMax : len <= CLEAN.centerMax && emphasized;
                 out.push(para(markedHtml(b.text, marks, firm.accent), center ? "center" : "justify"));
                 for (let i = 0; i < CLEAN.blankLines; i++) out.push(BLANK);
                 break;
