@@ -111,19 +111,51 @@ function stripOwnHeading(line: string): string {
  *  - 한 줄짜리 짧은 덩어리(isOwnHeadingLine)는 소제목. 덩어리 첫 줄이 번호·기호로 시작하는 짧은 줄이면 그 줄만 소제목으로 뗀다.
  */
 export function ownTextToMarkdown(text: string): string {
-    const src = text.replace(/\r\n?/g, "\n").trim();
+    const src = text.replace(/\r\n?/g, "\n").replace(/[​﻿]/g, "").replace(/ /g, " ").trim();
     if (!src) return "";
     if (/^#{1,6}\s/m.test(src)) return src;
     const chunks = (/\n[ \t]*\n/.test(src) ? src.split(/\n[ \t]*\n+/) : src.split("\n"))
-        .map((c) => c.split("\n").map((l) => l.trim()).filter(Boolean)).filter((lines) => lines.length > 0);
+        .map((c) => c.split("\n").map((l) => l.trim().replace(/^[•▪◦]\s*/, "- ")).filter(Boolean)).filter((lines) => lines.length > 0);
+    // 2026-12-14 대표 "내가 쓴 글을 네이버 양식으로 만드는 기능이 제대로 작동을 안해" — 네이버에 올린 글을 복사해 넣으면
+    // ① 번호만 있는 줄("01")이 '##' 로 본문에 찍히고 ② 빈 줄 없이 바로 본문이 붙은 소제목이 본문에 섞이고 ③ "1. 2. 3." 목록 첫 줄이 소제목이 됐다.
+    // ① 번호만 있는 줄은 바로 다음 줄(같은 덩어리 또는 다음 덩어리 첫 줄) 소제목의 번호로 붙인다.
+    const numberOnly = (l: string) => /^(?:0?\d{1,2}[.)]?|PART\s*0?\d{1,2})$/i.test(l.replace(/\*\*/g, "").trim());
+    for (let i = 0; i < chunks.length; i++) {
+        const lines = chunks[i];
+        for (let j = 0; j < lines.length; j++) {
+            if (!numberOnly(lines[j])) continue;
+            const num = lines[j].replace(/\*\*/g, "").replace(/^PART\s*/i, "").replace(/[.)]$/, "").padStart(2, "0");
+            const target = j < lines.length - 1 ? { c: lines, k: j + 1 } : chunks[i + 1] ? { c: chunks[i + 1], k: 0 } : null;
+            if (!target) continue;
+            target.c[target.k] = `${num} ${target.c[target.k]}`;
+            lines.splice(j, 1);
+            j--;
+        }
+    }
+    const kept = chunks.filter((lines) => lines.length > 0);
     const marked = (l: string) => /^(?:\d{1,2}[.)]|0\d|[■□▶▷●○◆◇►]|Q[.\s]|\[)/.test(l.replace(/\*\*/g, "").trim());
     // 번호·기호가 없는 줄은 '~요?' 로 끝나면 본문 질문으로 본다("처벌받을까요?")
     const headingLike = (lines: string[]) => lines.length === 1 && isOwnHeadingLine(lines[0]) && (marked(lines[0]) || !/요\?$/.test(lines[0]));
-    return chunks.map((lines, i) => {
+    // 본문 문장 줄: 한 문단을 한 줄에 쓴 긴 줄. 모바일처럼 짧게 줄을 끊어 쓴 문단("남편의 외도를 알게 된 뒤⏎가장 먼저…")은
+    // 첫 줄이 소제목처럼 보여도 소제목이 아니다 → 다음 줄이 45자를 넘고, 첫 줄이 조사·연결 어미로 끝나지 않을 때만.
+    const sentenceLike = (l: string) => [...l].length > 45 && (/[.!?。…]["'”’)\]]*$/.test(l) || /(?:다|요|죠)$/.test(l));
+    const continues = (l: string) => /(?:은|는|이|가|을|를|에|에서|와|과|도|만|고|며|면|서|데|지만|니까|는데|해서|하여|으로|로|의|및|한|된|할|던|인|게|도록)$/.test(l.replace(/\*\*/g, "").trim());
+    const listItem = (l: string) => /^(?:\d{1,2}[.)]|[-*·•])\s/.test(l);
+    return kept.map((lines, i) => {
+        // ③ 두 줄 이상이 번호·기호 목록이면 목록 그대로 — 목록 첫 줄을 소제목으로 떼지 않는다.
+        //    목록 앞에 목록 아닌 줄("■ 준비할 서류", 안내 문장)이 있으면 그 줄은 소제목/문단으로 따로 뗀다.
+        if (lines.length > 1 && lines.filter(listItem).length >= 2) {
+            const at = lines.findIndex(listItem);
+            if (at <= 0) return lines.join("\n");
+            const head = lines.slice(0, at), rest = lines.slice(at).join("\n");
+            return head.length === 1 && isOwnHeadingLine(head[0]) && (marked(head[0]) || !/요\?$/.test(head[0]))
+                ? `## ${stripOwnHeading(head[0])}\n\n${rest}` : `${head.join("\n")}\n\n${rest}`;
+        }
         // 소제목 바로 뒤에 또 소제목 모양이 오면 앞의 것은 본문 한 줄로 본다(번호·기호가 있으면 소제목 유지)
-        const next = chunks[i + 1];
+        const next = kept[i + 1];
         if (headingLike(lines) && (marked(lines[0]) || !(next && headingLike(next)))) return `## ${stripOwnHeading(lines[0])}`;
-        if (lines.length > 1 && isOwnHeadingLine(lines[0]) && marked(lines[0])) {
+        // ② 덩어리 첫 줄이 소제목 모양이고 다음 줄이 본문 문장이면(빈 줄 없이 붙어 있어도) 첫 줄을 소제목으로 뗀다
+        if (lines.length > 1 && isOwnHeadingLine(lines[0]) && (marked(lines[0]) || (!/요\?$/.test(lines[0]) && !continues(lines[0]) && sentenceLike(lines[1])))) {
             return `## ${stripOwnHeading(lines[0])}\n\n${lines.slice(1).join("\n")}`;
         }
         return lines.join("\n");
