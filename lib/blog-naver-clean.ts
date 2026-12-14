@@ -64,7 +64,7 @@ export interface NaverDecor {
     hrBefore?: number[];
 }
 
-const CLEAN = { bodyPx: 16, headPx: 24, boxBg: "#f7f7f7", gray: "#e2e2e2", blankLines: 2, maxSentences: 2, centerMax: 40, leadMax: 90 };
+const CLEAN = { bodyPx: 16, headPx: 24, boxBg: "#f7f7f7", gray: "#e2e2e2", blankLines: 2, maxSentences: 2 };
 
 function esc(s: string): string {
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -278,12 +278,8 @@ export function toNaverCleanHtml(body: string, opts: { title?: string; firm?: Na
                 out.push(headBox(b.no, b.text, firm.labelBg));
                 break;
             case "p": {
-                // 2026-12-14 대표 "이렇게 나오는 이유가 뭐지": 40자 이하 문단을 모두 가운데로 두니, 단계·나열 문장이 길이에 따라
-                // 가운데·왼쪽으로 들쭉날쭉했다. → 가운데는 소제목 바로 뒤 리드 문단과, 문장 통째 강조(꾸밈 marks)가 걸린 짧은 한 줄만.
-                const len = [...b.text].length;
-                const emphasized = marks.some((m) => { const n = plain(m.text); return !!n && b.text.includes(n) && [...n].length >= len * 0.6; });
-                const center = b.lead ? len <= CLEAN.leadMax : len <= CLEAN.centerMax && emphasized;
-                out.push(para(markedHtml(b.text, marks, firm.accent), center ? "center" : "justify"));
+                // 2026-12-14 대표 "가운데 정렬 그 규칙 없애": 짧은 문단·리드 문단 가운데 정렬을 모두 없앴다 — 본문은 전부 양쪽 맞춤.
+                out.push(para(markedHtml(b.text, marks, firm.accent), "justify"));
                 for (let i = 0; i < CLEAN.blankLines; i++) out.push(BLANK);
                 break;
             }
