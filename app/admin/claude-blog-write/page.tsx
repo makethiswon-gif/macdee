@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toNaverCleanHtml, ownTextToMarkdown, NAVER_FIRM_STYLES, firmStyleForOffice, type NaverDecor, type NaverImageSlot } from "@/lib/blog-naver-clean";
-import { pasteImagePlan, pasteImageSets, profilePhotoPlan, promoImagePlan, copyStitchedImagesToClipboard, type PasteImage } from "@/lib/naver-paste-images";
+import { pasteImagePlan, pasteImageSets, profilePhotoPlan, promoImagePlan, copyStitchedImagesToClipboard, copyImageToClipboard, type PasteImage } from "@/lib/naver-paste-images";
 import { copyBlogHtml } from "@/lib/blog-publish-workflow";
 import { PenLine, Sparkles, Copy, Check, Loader2, RefreshCw, Lightbulb, ExternalLink, Wand2, ImagePlus, X } from "lucide-react";
 
@@ -793,6 +793,18 @@ export default function ClaudeBlogWritePage() {
         }
     };
 
+    // 2026-12-14 대표 지시 "한장으로 복사하는거 말고 각각 복사도 가능하게": 사진 한 장씩 클립보드로(네이버에서 Ctrl+V)
+    const copyOneImage = async (img: PasteImage) => {
+        setImageError("");
+        try {
+            await copyImageToClipboard(img.url);
+            setCopiedKey(`img:${img.key}`);
+            setTimeout(() => setCopiedKey(""), 3000);
+        } catch (e) {
+            setImageError(`사진 복사에 실패했습니다${e instanceof Error && e.message ? `(${e.message})` : ""}. Chrome에서 열어 다시 눌러 주세요.`);
+        }
+    };
+
     const addExtraImages = (files: FileList | null) => {
         if (!files?.length) return;
         const added = [...files].filter((f) => f.type.startsWith("image/")).map((f, i) => ({
@@ -1239,7 +1251,10 @@ export default function ClaudeBlogWritePage() {
                                                         <button onClick={() => (img.extra ? removeExtraImage(img.key) : setDroppedPhotos((prev) => [...prev, img.key]))} className="absolute top-1 right-1 p-0.5 rounded bg-black/70 text-white" title="빼기"><X size={11} /></button>
                                                     )}
                                                 </div>
-                                                <p className="px-1.5 py-1 text-[10px] text-[#9CA3B0] truncate" title={img.label}>{img.label}</p>
+                                                <p className="px-1.5 pt-1 text-[10px] text-[#9CA3B0] truncate" title={img.label}>{img.label}</p>
+                                                <button onClick={() => copyOneImage(img)} className="w-full px-1.5 pb-1.5 pt-0.5 inline-flex items-center justify-center gap-1 text-[10px] text-[#6B94E0] hover:text-white" title="이 사진만 복사 — 네이버에서 Ctrl+V">
+                                                    {copiedKey === `img:${img.key}` ? <><Check size={10} /> 복사됨</> : <><Copy size={10} /> 이 사진 복사</>}
+                                                </button>
                                             </div>
                                         ))}
                                     </div>
@@ -1285,7 +1300,7 @@ export default function ClaudeBlogWritePage() {
                         <p className="text-[12px] text-[#9CA3B0] leading-relaxed mb-3">
                             ① <b className="text-white">네이버 양식 복사</b> → 네이버 글쓰기 본문에 붙여넣기(Ctrl+V) → 본문을 한 번 클릭하고 <b className="text-white">Ctrl+A 두 번</b> → 글꼴 <b className="text-white">마루부리</b>.
                             네이버가 붙여넣은 글의 글꼴은 나눔고딕·명조만 받아들여 이 한 번은 직접 바꿔야 합니다. 인용구는 기본형(큰따옴표)으로 들어갑니다.
-                            {pasteList.length > 0 && <> ② <b className="text-white">사진 {pasteList.length}장을 한 장으로 복사</b> → {stitchSlot === "top" ? "본문 맨 앞을 클릭" : "본문 맨 끝을 클릭"} → Ctrl+V. 사진들이 세로로 이어진 한 장으로 네이버에 직접 올라갑니다.{stitchAi ? " 붙인 뒤 사진을 눌러 AI 활용을 켭니다." : ""}{stitchLink ? " 사진을 눌러 링크(전화)를 넣습니다." : ""}</>}
+                            {pasteList.length > 0 && <> ② <b className="text-white">사진 {pasteList.length}장을 한 장으로 복사</b>(따로 붙이려면 사진마다 &lsquo;이 사진 복사&rsquo;) → {stitchSlot === "top" ? "본문 맨 앞을 클릭" : "본문 맨 끝을 클릭"} → Ctrl+V. 사진들이 세로로 이어진 한 장으로 네이버에 직접 올라갑니다.{stitchAi ? " 붙인 뒤 사진을 눌러 AI 활용을 켭니다." : ""}{stitchLink ? " 사진을 눌러 링크(전화)를 넣습니다." : ""}</>}
                         </p>
                         {previewHtml && (
                             <div className="rounded-lg bg-white p-6 max-h-[640px] overflow-y-auto naver-clean-preview" dangerouslySetInnerHTML={{ __html: previewHtml }} />
