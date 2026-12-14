@@ -89,11 +89,12 @@ const PARK_PROMO: Record<number, { label: string; ai?: boolean }> = {
     18: { label: "학력·자격" }, 19: { label: "상담 안내", ai: true }, 20: { label: "1:1 상담" },
 };
 const PARK_TOPIC_GROUPS: Array<{ match: RegExp; nums: number[] }> = [
-    { match: /스토킹|접근금지|잠정조치|교제폭력|집착|따라다|미행/, nums: [5, 7, 8, 9] },
-    { match: /아동|학대|교사|어린이집|유치원|보호자|훈육/, nums: [10, 11] },
-    { match: /./, nums: [3, 4, 6, 14] },
+    { match: /스토킹|접근금지|잠정조치|교제폭력|집착|따라다|미행/, nums: [5, 7, 9] },
+    { match: /아동|학대|교사|어린이집|유치원|보호자|훈육/, nums: [10] },
+    { match: /./, nums: [3, 6, 14] },
 ];
-const PARK_INTRO = [1, 2, 12, 13, 15, 16, 17, 18, 19, 20];
+// 2026-12-15 대표 지시 "영상 캡쳐한 거 같은 변호사 사진은 넣지 마, 깔끔한 프로필 사진만": 유튜브 캡처 사진이 들어간 04·08·11·18 은 돌리지 않는다.
+const PARK_INTRO = [1, 2, 12, 13, 15, 16, 17, 19, 20];
 
 /** 홍보 이미지 세트가 있는 변호사면 글마다 돌려 고른 2장(분야 1 + 소개·상담 1). 없으면 빈 목록. 같은 제목·같은 seed 면 같은 사진. */
 export function promoImagePlan(profileId: string, topicText: string, seed = 0): PasteImage[] {
