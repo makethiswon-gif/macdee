@@ -457,7 +457,8 @@ export default function ClaudeBlogWritePage() {
     const [droppedPhotos, setDroppedPhotos] = useState<string[]>([]);
     // 글 내용으로 만드는 사진(2026-12-08): 표지(변호사 사진 + 글 제목)·핵심 정리 카드 — 블로그 발행 3장 세트와 같은 조판
     const [cardsTick, setCardsTick] = useState(0);
-    const [infoCard, setInfoCard] = useState<{ key: string; url: string; kicker: string } | null>(null);
+    // 2026-12-14 대표 지시 "생성된 이미지들 글 연관된 내용이 포함되게": 핵심 정리 카드를 두 장(다른 절·다른 형식)으로, 준일 세트 변호사에게도
+    const [infoCards, setInfoCards] = useState<Array<{ key: string; url: string; kicker: string; heading: string }>>([]);
     const [infoState, setInfoState] = useState<"" | "loading" | "error">("");
     const [coverCard, setCoverCard] = useState<{ key: string; url: string } | null>(null);
     const [coverLoading, setCoverLoading] = useState(false);
@@ -491,7 +492,7 @@ export default function ClaudeBlogWritePage() {
     useEffect(() => {
         setDroppedPhotos([]);
         setPhotoSeed(0);
-        if (!profileId || pasteImageSets(profileId).length > 0) return;
+        if (!profileId) return;
         let alive = true;
         fetch(`/api/admin/blog-profiles/photo?id=${encodeURIComponent(profileId)}`, { credentials: "include" })
             .then((r) => (r.ok ? r.json() : null))
@@ -500,9 +501,9 @@ export default function ClaudeBlogWritePage() {
         return () => { alive = false; };
     }, [profileId]);
     const profilePhotos = useMemo(() => {
-        if (imagePlan || !photoCounts || photoCounts.id !== profileId) return [];
+        if (!photoCounts || photoCounts.id !== profileId) return [];
         return profilePhotoPlan(profileId, photoCounts, `${field} ${title}`, photoSeed);
-    }, [imagePlan, photoCounts, profileId, field, title, photoSeed]);
+    }, [photoCounts, profileId, field, title, photoSeed]);
     // 홍보 이미지 세트가 있는 변호사(박윤희): 분야 1장 + 소개·상담 1장을 글마다 돌려 고른다('다른 사진'이면 다시 고름)
     const promoPhotos = useMemo(() => (profileId && !imagePlan ? promoImagePlan(profileId, `${field} ${title}`, photoSeed) : []), [profileId, imagePlan, field, title, photoSeed]);
     latestText.current = { title, body };
@@ -512,22 +513,30 @@ export default function ClaudeBlogWritePage() {
     // 핵심 정리: 글을 새로 만들었을 때(또는 '다시' 눌렀을 때)만 — 본문을 고칠 때마다 부르지 않는다
     useEffect(() => {
         const { title: t, body: b } = latestText.current;
-        if (!cardsTick || !profileId || imagePlan || !t.trim() || b.replace(/\s/g, "").length < 200) return;
+        if (!cardsTick || !profileId || !t.trim() || b.replace(/\s/g, "").length < 200) return;
         const key = `${profileId}|${t.length}|${b.length}|${cardsTick}`;
         let alive = true;
         setInfoState("loading");
-        fetch("/api/admin/claude-blog-write/paste-cards", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ part: "info", profileId, title: t, body: b }) })
-            .then(async (r) => ({ ok: r.ok, d: await r.json().catch(() => ({})) }))
-            .then(({ ok, d }) => {
-                if (!alive) return;
-                if (ok && typeof d.image === "string") { setInfoCard({ key, url: d.image, kicker: d.kicker || "" }); setInfoState(""); }
-                else { setInfoCard(null); setInfoState("error"); setImageError(d.error ? `핵심 정리: ${d.error}` : "핵심 정리 카드를 만들지 못했습니다."); }
-            })
-            .catch(() => { if (alive) { setInfoState("error"); setImageError("핵심 정리 카드를 만들지 못했습니다."); } });
+        setInfoCards([]);
+        const ask = (avoid?: { heading: string; kind: string }) => fetch("/api/admin/claude-blog-write/paste-cards", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ part: "info", profileId, title: t, body: b, avoid }) })
+            .then(async (r) => ({ ok: r.ok, d: await r.json().catch(() => ({})) }));
+        (async () => {
+            // 첫 카드 → 그 카드와 다른 절·형식으로 두 번째 카드. 두 번째가 안 되면 한 장만 쓴다.
+            const one = await ask();
+            if (!alive) return;
+            if (!one.ok || typeof one.d.image !== "string") {
+                setInfoState("error"); setImageError(one.d.error ? `핵심 정리: ${one.d.error}` : "핵심 정리 카드를 만들지 못했습니다."); return;
+            }
+            const first = { key: `${key}|1`, url: one.d.image as string, kicker: one.d.kicker || "", heading: one.d.heading || "" };
+            setInfoCards([first]);
+            const two = await ask({ heading: first.heading, kind: one.d.kind || "" }).catch(() => null);
+            if (!alive) return;
+            if (two?.ok && typeof two.d.image === "string") setInfoCards([first, { key: `${key}|2`, url: two.d.image, kicker: two.d.kicker || "", heading: two.d.heading || "" }]);
+            setInfoState("");
+        })().catch(() => { if (alive) { setInfoState("error"); setImageError("핵심 정리 카드를 만들지 못했습니다."); } });
         return () => { alive = false; };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [cardsTick, profileId, !!imagePlan]);
+    }, [cardsTick, profileId]);
     // 표지: 고른 변호사 사진 위에 글 제목(코드 조판, AI 없음). 사진·제목이 바뀌면 다시 그린다.
     useEffect(() => {
         if (!coverKey || coverCard?.key === coverKey) return;
@@ -535,7 +544,7 @@ export default function ClaudeBlogWritePage() {
         const timer = setTimeout(() => {
             setCoverLoading(true);
             fetch("/api/admin/claude-blog-write/paste-cards", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ part: "cover", profileId, title: title.trim(), photoIndex: coverIndex, kicker: infoCard?.kicker || "" }) })
+                body: JSON.stringify({ part: "cover", profileId, title: title.trim(), photoIndex: coverIndex, kicker: infoCards[0]?.kicker || "" }) })
                 .then(async (r) => ({ ok: r.ok, d: await r.json().catch(() => ({})) }))
                 .then(({ ok, d }) => { if (alive && ok && typeof d.image === "string") setCoverCard({ key: coverKey, url: d.image }); })
                 .catch(() => { /* 표지를 못 만들면 사진 그대로 */ })
@@ -544,25 +553,29 @@ export default function ClaudeBlogWritePage() {
         return () => { alive = false; clearTimeout(timer); };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [coverKey]);
-    // 붙일 순서: 표지(사진+제목) → 핵심 정리 → 사무실 사진(홍보 이미지 세트가 있으면 사무실 사진 대신 홍보 2장). 카드가 아직 없으면 사진 그대로.
+    // 붙일 순서: 표지(사진+제목) → 핵심 정리 2장(본문 내용) → 사무실 사진(홍보 이미지 세트가 있으면 사무실 사진 대신 홍보 2장,
+    // 준일처럼 미리 만든 세트가 있으면 그 세트의 변호사 카드·상담 안내가 뒤에 붙는다). 카드가 아직 없으면 사진 그대로.
     const contentPhotos = useMemo(() => {
-        if (!profilePhotos.length && !promoPhotos.length) return [];
+        if (!profilePhotos.length && !promoPhotos.length && !infoCards.length) return [];
         const people = profilePhotos.filter((img) => img.key.startsWith("profile-"));
         const office = profilePhotos.filter((img) => img.key.startsWith("office-"));
         const first = people[0];
         const cover = first && coverCard?.key === coverKey ? { key: `cover-${first.key}`, label: "표지 · 글 제목", url: coverCard.url } : first;
-        const info = infoCard && infoCard.key.startsWith(`${profileId}|`) ? { key: "info-card", label: "핵심 정리", url: infoCard.url } : null;
-        const rest = promoPhotos.length ? promoPhotos
-            : info ? (office.length ? office.slice(0, 1) : people.slice(1, 2)) : [...office, ...people.slice(1)];
-        return [cover, info, ...rest].filter((img): img is PasteImage => !!img).filter((img) => !droppedPhotos.includes(img.key));
-    }, [profilePhotos, promoPhotos, coverCard, coverKey, infoCard, profileId, droppedPhotos]);
+        const infos: PasteImage[] = infoCards.filter((c) => c.key.startsWith(`${profileId}|`))
+            .map((c, i) => ({ key: `info-card-${i + 1}`, label: `핵심 정리 ${i + 1} · ${c.heading.replace(/\n/g, " ")}`, url: c.url }));
+        const rest = imagePlan ? [] : promoPhotos.length ? promoPhotos
+            : infos.length ? (office.length ? office.slice(0, 1) : people.slice(1, 2)) : [...office, ...people.slice(1)];
+        return [cover, ...infos, ...rest].filter((img): img is PasteImage => !!img).filter((img) => !droppedPhotos.includes(img.key));
+    }, [profilePhotos, promoPhotos, coverCard, coverKey, infoCards, profileId, droppedPhotos, imagePlan]);
+    const hasInfoCards = contentPhotos.some((img) => img.key.startsWith("info-card-"));
     const profilePhotoTotal = photoCounts && photoCounts.id === profileId ? photoCounts.profile + photoCounts.office : 0;
-    // 이어 붙일 사진 순서(위에서 아래로) — 세트 사진(분야 소개·절차·변호사 카드·상담 안내) 또는 프로필 사진 다음에 직접 추가한 사진
+    // 이어 붙일 사진 순서(위에서 아래로) — 글 내용 사진(표지·핵심 정리) → 세트 사진(변호사 카드·상담 안내) → 직접 추가한 사진.
+    // 세트의 분야 소개·절차(글과 상관없는 고정 사진)는 핵심 정리 카드가 생기면 뺀다 — 카드가 없을 때만 대신 쓴다.
     const pasteList = useMemo(() => [
-        ...(imagePlan?.slots || []).map((s) => ({ ...s.image, extra: false, profile: false })),
         ...contentPhotos.map((img) => ({ ...img, extra: false, profile: true })),
+        ...(imagePlan?.slots || []).filter((s) => !hasInfoCards || s.slot === "end").map((s) => ({ ...s.image, extra: false, profile: false })),
         ...extraImages.map((img) => ({ ...img, extra: true, profile: false })),
-    ], [imagePlan, contentPhotos, extraImages]);
+    ], [imagePlan, contentPhotos, extraImages, hasInfoCards]);
     const stitchAi = pasteList.some((img) => img.ai);
     const stitchLink = pasteList.find((img) => img.link)?.link || "";
     const naverHtml = useMemo(() => (body ? toNaverCleanHtml(body, { title, firm, decor }) : ""), [body, title, firm, decor]);
@@ -1182,7 +1195,7 @@ export default function ClaudeBlogWritePage() {
                             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                                 <span className="text-[12px] font-medium text-white">사진 붙여넣기</span>
                                 <div className="flex items-center gap-2">
-                                    {!imagePlan && profilePhotoTotal > 1 && (
+                                    {profilePhotoTotal > 1 && (
                                         <button
                                             onClick={() => { setPhotoSeed((n) => n + 1); setDroppedPhotos([]); }}
                                             title="프로필에 넣어 둔 사진에서 다시 고릅니다"
@@ -1253,12 +1266,12 @@ export default function ClaudeBlogWritePage() {
                                             </button>
                                         )}
                                     </div>
-                                    {!imagePlan && profileId && body.trim() && (
+                                    {profileId && body.trim() && (
                                         <p className="mt-1.5 text-[10px] text-[#6B7280]">
-                                            {infoState === "loading" ? "본문으로 핵심 정리 카드를 만드는 중…(10~30초)" : coverLoading ? "표지에 글 제목을 넣는 중…" : infoCard ? "표지(변호사 사진 + 제목) · 핵심 정리(본문 내용) · 사무실 사진 순서입니다." : ""}
+                                            {infoState === "loading" ? (infoCards.length ? "두 번째 핵심 정리 카드를 만드는 중…(10~30초)" : "본문으로 핵심 정리 카드를 만드는 중…(10~30초)") : coverLoading ? "표지에 글 제목을 넣는 중…" : hasInfoCards ? `표지(변호사 사진 + 글 제목) · 핵심 정리 ${infoCards.length}장(본문 내용) 뒤에 ${imagePlan ? "변호사 카드·상담 안내" : promoPhotos.length ? "홍보 이미지" : "사무실 사진"} 순서입니다.` : ""}
                                             {infoState !== "loading" && (
                                                 <button onClick={() => setCardsTick((n) => n + 1)} className="ml-1.5 text-[#6B94E0] hover:text-white">
-                                                    {infoCard ? "본문 고친 뒤 핵심 정리 다시" : "핵심 정리 카드 만들기"}
+                                                    {infoCards.length ? "본문 고친 뒤 핵심 정리 다시" : "핵심 정리 카드 만들기"}
                                                 </button>
                                             )}
                                         </p>

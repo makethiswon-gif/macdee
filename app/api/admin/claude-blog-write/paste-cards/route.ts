@@ -21,7 +21,7 @@ export const maxDuration = 120;
 // 2026-12-08 대표 지적 "사진에 작성할 내용과 관련된 내용이 없음": 클로드 블로그 글쓰기의 붙여넣기 사진을 글 내용으로 만든다.
 // 블로그 발행 3장 세트와 같은 조판을 쓴다 — 표지(변호사 실제 사진 + 글 제목, 코드 조판)와 2번 '핵심 정리' 카드(본문 내용, 코드 조판).
 // 이미지 생성 AI 는 쓰지 않는다. 핵심 정리 데이터는 원고에서 뽑는 작은 호출(Sonnet, 약 1~2센트, 같은 원고는 보존 응답 재사용).
-//   { part: "info",  profileId, title, body }              → { image, kicker, heading }
+//   { part: "info",  profileId, title, body, avoid? }      → { image, kicker, heading, kind }  (avoid {heading,kind}: 두 번째 카드는 첫 카드와 다른 절·형식)
 //   { part: "cover", profileId, title, photoIndex, kicker } → { image }
 
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -58,15 +58,18 @@ export async function POST(request: Request) {
             const profile = await loadProfile(profileId, false);
             if (!profile) return NextResponse.json({ error: "변호사 프로필을 찾지 못했습니다." }, { status: 404 });
             // 원고 응답에 이미 핵심 정리 데이터가 있으면 그걸 쓰고(추가 호출 없음), 없으면 작은 추출 호출
-            let brief: InfoBrief | null = infoBriefFromWire(input.infoBrief);
+            // avoid: 두 번째 카드(2026-12-14) — 첫 카드와 다른 절·형식으로 뽑는다
+            const av = input.avoid && typeof input.avoid === "object" ? input.avoid as Record<string, unknown> : null;
+            const avoid = av && clean(av.heading, 80) ? { heading: clean(av.heading, 80), kind: clean(av.kind, 20) } : undefined;
+            let brief: InfoBrief | null = avoid ? null : infoBriefFromWire(input.infoBrief);
             if (!brief) {
-                const extracted = await extractInfoBrief(title, body);
+                const extracted = await extractInfoBrief(title, body, { avoid });
                 brief = extracted.brief;
                 if (!brief) return NextResponse.json({ error: `핵심 정리 데이터를 만들지 못했습니다(${extracted.issues.join(", ")}).` }, { status: 422 });
             }
             const card = infoCardFromBrief(brief, body);
             const result = await renderInfoCard({ plan: plainPlan(body, [card]), card, profile });
-            return NextResponse.json({ image: result.imageDataUrl, kicker: brief.kicker, heading: brief.infographic.heading, issues: result.layoutChecks?.issues || [] });
+            return NextResponse.json({ image: result.imageDataUrl, kicker: brief.kicker, heading: brief.infographic.heading, kind: brief.infographic.kind, issues: result.layoutChecks?.issues || [] });
         }
 
         const i = Number(input.photoIndex);
