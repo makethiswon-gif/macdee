@@ -62,7 +62,9 @@ export function pasteImagePlan(profileId: string, topicText: string, setId?: str
         || JUNIL_SETS.slice(1).find((s) => s.match.test(topicText))
         || JUNIL_SETS[0];
     // 끝 사진(담당 변호사 카드)은 글마다 돌려 쓴다 — 같은 제목이면 같은 카드
-    const cards = set.lawyers.flatMap((k) => [1, 2, 3].map((n) => ({ k, n })));
+    // 2026-12-20 대표 지시 "당분간 블로그 포스팅용 사진은 오늘 생성하고 선택한 사진들 위주로": 화보 카드 e1~e5(제미나이 ②③ · 챗GPT ②③④)만 돌린다.
+    // 옛 스튜디오 카드 lawyer-<키>-1~3.jpg 는 버킷에 그대로 있다(되돌릴 때 e 를 빼고 [1, 2, 3]).
+    const cards = set.lawyers.flatMap((k) => [1, 2, 3, 4, 5].map((n) => ({ k, n: `e${n}` })));
     const card = cards[hashOf(topicText || set.id) % cards.length];
     return {
         setId: set.id,
