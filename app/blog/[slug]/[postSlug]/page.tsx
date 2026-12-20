@@ -4,6 +4,7 @@ import { cleanBody, parseAiContent } from "@/lib/ai-content";
 import { compactSeoDescription } from "@/lib/public-content";
 import { decodePathPart, getBlogLawyer, getBlogPost, getCardNews, getMovedBlogPost, getNeighbourPosts, isPostUuid, publicImageUrl, publicLawyerSlugFromPath } from "@/lib/lawyer-blog";
 import { lawyerBlogTags, tagLawyerBlogPage } from "@/lib/lawyer-blog-cache";
+import { siteLinksFor } from "@/lib/lawyer-site-links";
 import PostPageClient from "./PostPageClient";
 
 // 변호사 블로그 글. 1시간 캐시(ISR)하고, 글을 고치거나 내리면 refreshLawyerBlog() 가 이 글의 태그로 바로 비운다.
@@ -120,6 +121,7 @@ export default async function PostPage({ params }: Props) {
     const [relatedPostsData, cardNews] = await Promise.all([getNeighbourPosts(post), getCardNews(post.upload_id)]);
 
     const { title: parsedTitle, body: parsedBody, meta: parsedMeta } = readPost(post);
+    const siteLinks = siteLinksFor(lawyer.slug, parsedTitle);
 
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://www.makethis1.com";
     const canonicalPostSlug = post.slug || post.id;
@@ -229,6 +231,7 @@ export default async function PostPage({ params }: Props) {
                 lawyer={{ id: lawyer.id, name: lawyer.name, slug: lawyer.slug, specialty: lawyer.specialty || [], region: lawyer.region || "", bio: lawyer.bio || "", brand_color: lawyer.brand_color || "#3563AE", office_name: lawyer.office_name || "", office_address: lawyer.office_address || "", experience_years: lawyer.experience_years || 0, profile_image_url: lawyer.profile_image_url || "", phone: lawyer.phone || null, website_url: null }}
                 post={{ id: post.id, title: parsedTitle, slug: post.slug || post.id, body: parsedBody, meta_description: parsedMeta, tags: post.tags || [], schema_markup: post.schema_markup, created_at: post.published_at || post.created_at, cover_image: cover?.url || null, cover_alt: cover?.alt || "", card_news_slides: cardNews.slides.length > 0 ? cardNews.slides : undefined, card_news_cover_image: cardNews.coverImage }}
                 relatedPosts={relatedPosts}
+                siteLinks={siteLinks}
             />
         </>
     );

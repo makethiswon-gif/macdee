@@ -106,6 +106,12 @@
 .pc-cards .nav button{font-size:14px;font-weight:700;color:var(--co);padding:8px 4px}
 .pc-cards .nav button:disabled{opacity:.3}
 .pc-related{margin-top:48px}
+.pc-site{margin-top:44px;border:1.5px solid var(--line);border-radius:18px;padding:6px 20px 8px}
+.pc-site h2{font-size:14px;font-weight:800;color:var(--sub);border:0;padding:14px 0 4px;margin:0}
+.pc-site a{display:flex;justify-content:space-between;gap:12px;padding:14px 0;font-size:16px;font-weight:700;line-height:1.5;color:var(--ink)}
+.pc-site a+a{border-top:1px solid var(--line)}
+.pc-site a:first-of-type span{color:var(--co)}
+.pc-site a svg{flex:none;margin-top:5px;color:#A6ABB6}
 .pc-related h2{font-size:15px;font-weight:800;color:var(--sub);border:0;padding:0}
 .pc-related a{display:flex;justify-content:space-between;gap:12px;padding:15px 0;border-bottom:1px solid var(--line);font-size:16px;font-weight:600;line-height:1.5}
 .pc-related a svg{flex:none;margin-top:4px;color:#A6ABB6}

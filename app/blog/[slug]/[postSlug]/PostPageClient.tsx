@@ -11,6 +11,7 @@ import BlogTracker from "@/components/BlogTracker";
 import { createClient } from "@/lib/supabase/client";
 import { accentOf, coverAnswer, parseBody, type Block, type Inline, type LawRef } from "./post-body";
 import "./post-c.css";
+import type { SiteLinkBox } from "@/lib/lawyer-site-links";
 
 interface LawyerInfo {
     id: string;
@@ -117,7 +118,7 @@ function BlockView({ b, first }: { b: Block; first: boolean }) {
     );
 }
 
-export default function PostPageClient({ lawyer, post, relatedPosts = [] }: { lawyer: LawyerInfo; post: PostData; relatedPosts?: RelatedPost[] }) {
+export default function PostPageClient({ lawyer, post, relatedPosts = [], siteLinks = null }: { lawyer: LawyerInfo; post: PostData; relatedPosts?: RelatedPost[]; siteLinks?: SiteLinkBox | null }) {
     const router = useRouter();
     const [isOwner, setIsOwner] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -285,6 +286,16 @@ export default function PostPageClient({ lawyer, post, relatedPosts = [] }: { la
                     )}
                     {parsed.note && <div className="pc-note">{parsed.note}</div>}
                 </article>
+
+                {/* 변호사 홈페이지 안내(lib/lawyer-site-links.ts 규칙에 맞는 글만) */}
+                {siteLinks && (
+                    <nav className="pc-site" aria-label={siteLinks.heading}>
+                        <h2>{siteLinks.heading}</h2>
+                        {siteLinks.links.map((l) => (
+                            <a key={l.href} href={l.href} target="_blank" rel="noopener"><span>{l.label}</span><IcNext /></a>
+                        ))}
+                    </nav>
+                )}
 
                 {hasCardNews && (
                     <div className="pc-cards">
