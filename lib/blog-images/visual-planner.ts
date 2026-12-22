@@ -51,6 +51,7 @@ export async function requestEditorialJson(system: string, user: unknown, operat
             system, messages: [{ role: "user", content: content as { type: string; text: string }[] }] }, { stage, timeoutMs: 240_000, operationId: id }), undefined, { recoverOnly });
         usageSink?.push(usageFromProvider("cover-plan", stage, model, data, { operationId: id, reused, elapsedMs, engine }));
         if (data.stop_reason === "max_tokens") throw new PlanValidationError(`${stage} 응답이 중간에 끊겼습니다. 해당 작업만 다시 시도해 주세요.`);
+        if (data.stop_reason === "schema_enforcement_failed" || data.stop_reason === "refusal") throw new PlanValidationError(`${stage} 응답이 정해진 형식을 채우지 못했습니다. 해당 작업만 다시 시도해 주세요.`);
         return parseJsonObject(extractClaudeText(data));
     } catch (e) {
         if (e instanceof Error && ["TimeoutError", "AbortError"].includes(e.name)) {
@@ -182,7 +183,7 @@ export function validateVisualPlan(value: unknown, title: string, content: strin
             publicationEdition: string(raw.publicationEdition, "변호사 전용 지면", 100) } : {}),
         ...(studioSet ? { setFormat: STUDIO_FORMAT, studioPhotos, publicationEdition: string(raw.publicationEdition, "변호사 전용 지면", 100) } : {}),
         ...(direction ? { direction } : {}), ...(raw.planningRevision === 12 ? { planningRevision: 12 } : {}), ...(!checkHash ? { planningModel: PLANNING_MODEL }
-            : typeof raw.planningModel === "string" && ["claude-opus-5", "claude-opus-5-5", "claude-fable-5-1", "claude-sonnet-5", "claude-sonnet-5-5"].includes(raw.planningModel) ? { planningModel: raw.planningModel } : {}) };
+            : typeof raw.planningModel === "string" && ["claude-opus-5", "claude-opus-5-5", "claude-fable-5-1", "claude-sonnet-5", "claude-sonnet-5-5", "claude-opus-5-6", "claude-sonnet-5-6"].includes(raw.planningModel) ? { planningModel: raw.planningModel } : {}) };
 }
 
 /** One paid cover brief. The profile and contact cards are deterministic assets. */

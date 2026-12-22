@@ -73,7 +73,7 @@ export function toRelayRequest(body: MessagesBody): RelayRequest {
     const user = typeof content === "string" ? content : content.filter((b) => b.type === "text").map((b) => b.text || "").join("\n\n");
     const requested = body.output_config?.effort;
     // thinking 을 최소로 한 호출(주제 추천)은 가장 낮은 사고 수준으로 대신한다. Claude Code 에는 thinking 끄기 옵션이 없다.
-    // 끄는 값은 모델마다 다르다: Sonnet 5 까지는 "disabled", Sonnet 5.5 는 "between_tools"(lib/ai/models.ts minimalThinking).
+    // 끄는 값은 모델마다 다르다: Sonnet 5 까지는 "disabled", Sonnet 5.5 는 "between_tools". 5.6 은 끄는 값이 없어 effort "low" 가 그대로 넘어온다(lib/ai/models.ts lightCall).
     const minimalThinking = body.thinking?.type === "disabled" || body.thinking?.type === "between_tools";
     const effort = (EFFORTS as readonly string[]).includes(requested || "") ? requested as RelayRequest["effort"] : minimalThinking ? "low" : "medium";
     const schema = body.output_config?.format?.type === "json_schema" ? body.output_config.format.schema : undefined;

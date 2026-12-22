@@ -5,7 +5,7 @@ import { uploadMagazineCover } from "@/lib/supabase/storage";
 import { postToThreads } from "@/lib/threads/post";
 import { invalidateMagazineCache } from "@/lib/renewal/magazine-cache";
 import nodemailer from "nodemailer";
-import { SONNET_MODEL } from "@/lib/ai/models";
+import { SONNET_MODEL, STANDARD_EFFORT } from "@/lib/ai/models";
 
 // Legacy endpoint name retained. Scheduled weekly: Monday 01:00 UTC / 10:00 KST.
 // 웹검색 + Sonnet 5.5 생성 + 이미지 생성까지 한 번에 처리하므로 넉넉히
@@ -149,7 +149,7 @@ export async function GET(request: Request) {
     }
 }
 
-// ─── Claude Sonnet 5.5 + 웹검색으로 기사 생성 ───
+// ─── Claude Sonnet 5.6 + 웹검색으로 기사 생성 ───
 interface Article {
     title: string;
     meta_title: string;
@@ -243,7 +243,7 @@ web_search 도구로 '오늘 기준 가장 최근의' 변호사·법무법인 �
             },
             body: JSON.stringify({
                 model: SONNET_MODEL,
-                max_tokens: 16000,
+                max_tokens: 24000, output_config: { effort: STANDARD_EFFORT },
                 system: systemPrompt,
                 tools: [{ type: "web_search_20260209", name: "web_search" }],
                 messages,

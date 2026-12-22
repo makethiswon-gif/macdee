@@ -1,4 +1,4 @@
-import { SONNET_MODEL, minimalThinking } from "@/lib/ai/models";
+import { SONNET_MODEL, LIGHT_THINKING_ROOM, lightCall } from "@/lib/ai/models";
 
 // 이미 작성된 매거진 글을 Threads(스레드)용 홍보 캡션(400자 이내)으로 요약 생성.
 // URL은 넣지 않음(링크는 link_attachment로 별도 첨부).
@@ -32,8 +32,8 @@ export async function generateThreadsCaption(input: {
             },
             body: JSON.stringify({
                 model: SONNET_MODEL,
-                thinking: minimalThinking(SONNET_MODEL),
-                max_tokens: 1024,
+                ...lightCall(SONNET_MODEL),
+                max_tokens: 1024 + LIGHT_THINKING_ROOM,
                 system,
                 messages: [{ role: "user", content: user }],
             }),

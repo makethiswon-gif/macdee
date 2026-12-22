@@ -1,5 +1,5 @@
 import { extractClaudeText, supportsSamplingParams } from "./claude-text";
-import { SONNET_MODEL, minimalThinking } from "./models";
+import { SONNET_MODEL, LIGHT_THINKING_ROOM, STANDARD_EFFORT, lightCall } from "./models";
 // ─── AI Provider Abstraction Layer ───
 // 모델 교체가 쉽도록 인터페이스로 추상화
 
@@ -182,8 +182,8 @@ export class ClaudeProvider implements AIProvider {
                 },
                 body: JSON.stringify({
                     model: this.model,
-                    max_tokens: options?.maxTokens ?? 8192,
-                    ...(this.shortAnswer ? { thinking: minimalThinking(this.model) } : {}),
+                    max_tokens: (options?.maxTokens ?? 8192) + (this.shortAnswer ? LIGHT_THINKING_ROOM : 0),
+                    ...(this.shortAnswer ? lightCall(this.model) : { output_config: { effort: STANDARD_EFFORT } }),
                     // Claude 5 세대는 temperature/top_p/top_k 미지원 (전송 시 400)
                     ...(supportsSamplingParams(this.model)
                         ? { temperature: options?.temperature ?? 0.7 }
@@ -224,7 +224,7 @@ export function getAISearchGenerator(): AIProvider {
     return new ClaudeProvider(SONNET_MODEL, { shortAnswer: true });
 }
 
-// 네이버 블로그 옮기기 윤문: Claude Sonnet 5.5, 사고 최소(between_tools) — 2026-10-06.
+// 네이버 블로그 옮기기 윤문: Claude Sonnet 5.6, 사고 최소(effort low) — 2026-10-06.
 // 5.5 는 기본으로 깊게 생각해 한도 5,000 을 사고가 다 먹고(원고에서 사고 2만 토큰 실측) 60~120초 제한에 걸렸다.
 // 기존 글을 다듬는 일이라 깊은 추론보다 빠르고 끊기지 않는 쪽이 낫다(50편 묶음 처리).
 export function getMigrationRewriter(): AIProvider {

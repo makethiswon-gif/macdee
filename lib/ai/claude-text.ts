@@ -24,5 +24,5 @@ export function extractClaudeText(data: ClaudeResponse | null | undefined): stri
 
 // temperature / top_p / top_k는 Claude 5 세대에서 제거됨 (전송 시 400).
 export function supportsSamplingParams(model: string): boolean {
-    return !/^claude-(opus|sonnet|fable|mythos)-5\b/.test(model);
+    return !/^claude-(opus|sonnet|haiku|fable|mythos)-5\b/.test(model);
 }

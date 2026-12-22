@@ -1,5 +1,5 @@
 import { extractClaudeText } from "./claude-text";
-import { SONNET_MODEL, minimalThinking } from "./models";
+import { SONNET_MODEL, LIGHT_THINKING_ROOM, lightCall } from "./models";
 
 // ─── 업로드 내용 기반 Gemini(나노바나나) 이미지 생성 ───
 // 1. Claude가 사건 요약을 분석하여 구체적 장면 프롬프트 생성
@@ -66,8 +66,8 @@ async function generateScenePromptWithClaude(
             },
             body: JSON.stringify({
                 model: SONNET_MODEL,
-                thinking: minimalThinking(SONNET_MODEL),
-                max_tokens: 500,
+                ...lightCall(SONNET_MODEL),
+                max_tokens: 500 + LIGHT_THINKING_ROOM,
                 system: systemPrompt,
                 messages: [{ role: "user", content: caseDetails }],
             }),
@@ -312,8 +312,8 @@ Output ONLY the English image prompt. No explanation, no quotes, no markdown.`;
             },
             body: JSON.stringify({
                 model: SONNET_MODEL,
-                thinking: minimalThinking(SONNET_MODEL),
-                max_tokens: 400,
+                ...lightCall(SONNET_MODEL),
+                max_tokens: 400 + LIGHT_THINKING_ROOM,
                 system: systemPrompt,
                 messages: [{ role: "user", content: userMsg }],
             }),

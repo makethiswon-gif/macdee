@@ -421,7 +421,7 @@ export default function BlogPublishPage() {
         try {
             if (valid && dirty) await persist(draft, savedId, op);
             setStep("writing"); setProgress(retry === "recover" ? "저장된 원고 응답 확인 중(추가 AI 호출 없음)…"
-                : `${rewrite ? "붙여넣은 글을 자료로 새 원고를 쓰는 중" : "원고 생성 중"}${subscription ? " — 클로드 구독(내 PC 작업기), 5~15분 걸릴 수 있습니다" : " — Opus 5.5 최고 노력(엑스트라하이)으로 Anthropic 에 맡겨 쓰는 중, 보통 10분~1시간 걸립니다. 45분 넘게 멈추면 자동으로 새로 맡기고, 본문이 한도에서 끊기면 한 단계 낮은 노력으로 한 번 다시 씁니다(그때만 추가 비용)"}…`);
+                : `${rewrite ? "붙여넣은 글을 자료로 새 원고를 쓰는 중" : "원고 생성 중"}${subscription ? " — 클로드 구독(내 PC 작업기), 5~15분 걸릴 수 있습니다" : " — Opus 5.6 최고 노력(엑스트라하이)으로 Anthropic 에 맡겨 쓰는 중, 보통 10분~1시간 걸립니다. 45분 넘게 멈추면 자동으로 새로 맡기고, 본문이 한도에서 끊기면 한 단계 낮은 노력으로 한 번 다시 씁니다(그때만 추가 비용)"}…`);
             let imagePreparationError = "";
             try {
                 if (retry !== "recover") await publishJson("/api/admin/blog-images/preflight", op.signal, { profileId, checkModel: true, basicProfile: true, topic: `${effectiveTopic.field} ${effectiveTopic.topic}` });

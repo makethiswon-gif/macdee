@@ -194,7 +194,7 @@ async function main() {
         global.fetch = async (_url, init) => {
             const body = JSON.parse(init.body);
             // 2026-10-12(42a4a3c): 블로그 발행의 기획 호출은 Opus 5.5, 출력 한도 16,000.
-            assert.equal(body.model, "claude-opus-5-5");
+            assert.equal(body.model, "claude-opus-5-6");
             assert.equal(body.output_config.effort, "high");
             assert.equal(body.max_tokens, 16000);
             const sent = body.messages[0].content[0].text;

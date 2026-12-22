@@ -286,7 +286,7 @@ ${trustBlock}
             : fieldLine ? `${fieldLine}[작성할 내용]\n${content}` : content;
 
         const attempt = paidAttempt(attemptId, confirmPaid);
-        const operationId = engineOperationId(paidId("blog-manuscript-v18", { content, source: rewrite ? sourceText : "", field, profileId, topic, attempt, cover: !!coverLayout, ...(quick ? { quick: true } : {}) }), engine);
+        const operationId = engineOperationId(paidId("blog-manuscript-v19", { content, source: rewrite ? sourceText : "", field, profileId, topic, attempt, cover: !!coverLayout, ...(quick ? { quick: true } : {}) }), engine);
         // 작업기가 꺼져 있으면 유료 작업 잠금을 걸기 전에 알린다. 복구는 저장 응답만 읽으므로 작업기가 필요 없다.
         if (engine === "subscription" && recoverOnly !== true) await assertSubscriptionReady();
         // 블로그 발행 화면(async:true)의 API 경로는 Message Batches 로 맡긴다 — 12~13분 걸리는 xhigh 원고가 함수 한도(800초)에서 끊기지 않게.

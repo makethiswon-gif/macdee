@@ -323,6 +323,7 @@ async function askJson<T>(deps: AutopostDeps, stage: string, system: string, use
     const json = await response.json().catch(() => null) as { stop_reason?: string; usage?: Record<string, number>; error?: { message?: string } } | null;
     if (!response.ok || !json) throw new Error(`${stage} 호출 실패(${response.status}): ${json?.error?.message || "응답 없음"}`);
     if (json.stop_reason === "refusal") throw new Error(`${stage}: 모델이 이 주제의 작성을 거절했습니다.`);
+    if (json.stop_reason === "schema_enforcement_failed") throw new Error(`${stage}: 정해진 형식을 채우지 못했습니다.`);
     if (json.stop_reason === "max_tokens") throw new Error(`${stage}: 출력 한도에서 끊겼습니다.`);
     const u = json.usage || {};
     const usage: Usage = {

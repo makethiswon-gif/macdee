@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { rateLimitOk, getClientIp, tooManyRequests } from "@/lib/ratelimit";
 import { scrapeUrl } from "@/lib/ai/blog-scraper";
 import nodemailer from "nodemailer";
-import { SONNET_MODEL } from "@/lib/ai/models";
+import { SONNET_MODEL, WRITING_EFFORT } from "@/lib/ai/models";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -126,7 +126,7 @@ ${input.blogSample || "(본문을 가져오지 못했습니다 — 웹검색으�
             },
             body: JSON.stringify({
                 model: SONNET_MODEL,
-                max_tokens: 12000,
+                max_tokens: 12000, output_config: { effort: WRITING_EFFORT },
                 system,
                 tools: [{ type: "web_search_20260209", name: "web_search" }],
                 messages,

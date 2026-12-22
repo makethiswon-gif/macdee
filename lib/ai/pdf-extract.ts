@@ -1,5 +1,5 @@
 import { extractClaudeText } from "./claude-text";
-import { SONNET_MODEL } from "./models";
+import { SONNET_MODEL, STANDARD_EFFORT } from "./models";
 /**
  * PDF 텍스트 추출 유틸리티
  * 1단계: pdf-parse로 텍스트 추출 (텍스트 기반 PDF)
@@ -62,7 +62,7 @@ export async function extractTextFromImage(buffer: Buffer, mimeType: string): Pr
         },
         body: JSON.stringify({
             model: SONNET_MODEL,
-            max_tokens: 16384,
+            max_tokens: 16384, output_config: { effort: STANDARD_EFFORT },
             system: OCR_SYSTEM_PROMPT,
             messages: [
                 {
@@ -141,7 +141,7 @@ async function ocrViaClaudeDocument(apiKey: string, base64: string): Promise<str
         },
         body: JSON.stringify({
             model: SONNET_MODEL,
-            max_tokens: 16384,
+            max_tokens: 16384, output_config: { effort: STANDARD_EFFORT },
             system: OCR_SYSTEM_PROMPT,
             messages: [
                 {
@@ -185,7 +185,7 @@ async function ocrViaClaudeBase64Image(apiKey: string, base64: string): Promise<
         },
         body: JSON.stringify({
             model: SONNET_MODEL,
-            max_tokens: 16384,
+            max_tokens: 16384, output_config: { effort: STANDARD_EFFORT },
             system: OCR_SYSTEM_PROMPT,
             messages: [
                 {

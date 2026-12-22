@@ -69,7 +69,7 @@ async function call(payload) { const res = await POST(request(payload)); return 
 
     result = await call(input);
     assert.equal(result.status, 200); assert.equal(calls, 1);
-    assert.equal(lastRequest.model, "claude-opus-5-5"); assert.equal(lastRequest.output_config.effort, "xhigh"); assert.equal(lastRequest.max_tokens, 96000); assert.equal(lastRequest.stream, true, "긴 원고는 스트리밍으로 받는다");
+    assert.equal(lastRequest.model, "claude-opus-5-6"); assert.equal(lastRequest.output_config.effort, "xhigh"); assert.equal(lastRequest.max_tokens, 96000); assert.equal(lastRequest.stream, true, "긴 원고는 스트리밍으로 받는다");
     assert.match(lastRequest.system, /정확해야 합니다/); assert.match(lastRequest.system, /===COVER===/);
     // 2026-10-14: 상담 권유 마무리 금지 — 규칙은 있고, 상담을 시키던 옛 문구와 따라 쓸 예문은 없다.
     assert.match(lastRequest.system, /\[상담 권유 없음 — 마지막 문단과 본문 모두\]/); assert.match(lastRequest.system, /독자가 스스로 확인할 일 하나로 닫습니다/);
@@ -79,7 +79,7 @@ async function call(payload) { const res = await POST(request(payload)); return 
     assert.match(result.data.body, /조건을 확인합니다/); assert.ok(!result.data.body.includes("기획 중"));
     assert.match(result.data.body, /tel:/); assert.equal(result.data.usage.reused, false);
     const id = result.data.operationId;
-    assert.equal(id, crypto.createHash("sha256").update(JSON.stringify({ stage: "blog-manuscript-v18", input: { content: input.content, source: "", field: input.field, profileId: input.profileId, topic: input.topic, attempt: "", cover: true } })).digest("hex"), "Existing cache IDs must not change");
+    assert.equal(id, crypto.createHash("sha256").update(JSON.stringify({ stage: "blog-manuscript-v19", input: { content: input.content, source: "", field: input.field, profileId: input.profileId, topic: input.topic, attempt: "", cover: true } })).digest("hex"), "Existing cache IDs must not change");
     result = await call({ ...input, recoverOnly: true });
     assert.equal(result.status, 200); assert.equal(result.data.usage.reused, true); assert.equal(calls, 1);
 

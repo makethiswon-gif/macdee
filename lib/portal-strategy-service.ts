@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createServiceClient } from "@/lib/supabase/server";
 import { extractClaudeText } from "@/lib/ai/claude-text";
-import { SONNET_MODEL } from "@/lib/ai/models";
+import { SONNET_MODEL, STANDARD_EFFORT } from "@/lib/ai/models";
 import {
     EMPTY_SOURCE_COUNTS, getKstMonthRange, insufficientStrategyReport, parseStrategyReport,
     redactStrategyText, StrategyEvidenceAccumulator,
@@ -156,7 +156,7 @@ export async function generateStrategyWithAI(pack: StrategyEvidencePack, month: 
             method: "POST", signal: deadline.signal,
             headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
             body: JSON.stringify({
-                model, max_tokens: 6500, system: STRATEGY_SYSTEM_PROMPT,
+                model, max_tokens: 6500, output_config: { effort: STANDARD_EFFORT }, system: STRATEGY_SYSTEM_PROMPT,
                 messages: [{ role: "user", content: `분석 대상: ${month} (한국시간 기준, 자료 등록 월)\n미완료 요청은 현재 상태 포함.\nEVIDENCE_JSON\n${JSON.stringify(pack)}\nEND_EVIDENCE_JSON` }],
             }),
         });

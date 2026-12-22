@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
 import { extractClaudeText } from "@/lib/ai/claude-text";
-import { SONNET_MODEL, minimalThinking } from "@/lib/ai/models";
+import { SONNET_MODEL, LIGHT_THINKING_ROOM, lightCall } from "@/lib/ai/models";
 
 export const maxDuration = 300;
 
@@ -95,8 +95,8 @@ async function generateNewTitle(oldTitle: string, body: string | null): Promise<
             },
             body: JSON.stringify({
                 model: SONNET_MODEL,
-                thinking: minimalThinking(SONNET_MODEL),
-                max_tokens: 200,
+                ...lightCall(SONNET_MODEL),
+                max_tokens: 200 + LIGHT_THINKING_ROOM,
                 system: SEO_TITLE_SYSTEM,
                 messages: [{ role: "user", content: userMsg }],
             }),

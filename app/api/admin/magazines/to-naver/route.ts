@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
 import { extractClaudeText } from "@/lib/ai/claude-text";
-import { SONNET_MODEL } from "@/lib/ai/models";
+import { SONNET_MODEL, WRITING_EFFORT } from "@/lib/ai/models";
 // 변호사용 글쓰기 DNA는 쓰지 않는다. 그 문체 카탈로그는 "변호사가 의뢰인에게"라
 // 광고회사인 맥디에는 맞지 않는다. 강조 밀도와 분량만 빌려 쓴다.
 import { getWritingDNA, HEADING_PLAIN_RULE } from "@/lib/blog-writing-dna";
@@ -152,7 +152,7 @@ ${String(mag.body || "").substring(0, 12000)}`;
             headers: { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
             body: JSON.stringify({
                 model: SONNET_MODEL,
-                max_tokens: 16000,
+                max_tokens: 24000, output_config: { effort: WRITING_EFFORT },
                 thinking: { type: "adaptive" },
                 system: systemPrompt,
                 messages: [{ role: "user", content: userMessage }],

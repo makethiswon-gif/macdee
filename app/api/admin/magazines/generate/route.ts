@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { extractClaudeText } from "@/lib/ai/claude-text";
-import { SONNET_MODEL } from "@/lib/ai/models";
+import { SONNET_MODEL, WRITING_EFFORT } from "@/lib/ai/models";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
 
 
@@ -92,7 +92,7 @@ ${category || "법률정보"}
             },
             body: JSON.stringify({
                 model: SONNET_MODEL,
-                max_tokens: 16000,
+                max_tokens: 24000, output_config: { effort: WRITING_EFFORT },
                 system: systemPrompt,
                 messages: [{ role: "user", content: prompt }],
             }),

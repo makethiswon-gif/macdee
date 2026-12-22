@@ -54,7 +54,7 @@ ${styleLine ? `[문체]\n${styleLine}\n` : ""}[출력 형식] 아래 구분자 �
 ===END===`;
         const user = `[제목] ${title}\n\n[지시]\n${instruction}\n\n[수정할 범위: ${target.label}]\n${target.target}${target.before ? `\n\n[앞 문맥 — 출력하지 않음]\n${target.before}` : ""}${target.after ? `\n\n[뒤 문맥 — 출력하지 않음]\n${target.after}` : ""}`;
         const attempt = paidAttempt(body.attemptId, body.confirmPaid);
-        const operationId = engineOperationId(paidId("blog-edit-v2", { title, target: target.target, instruction, scope, attempt }), engine);
+        const operationId = engineOperationId(paidId("blog-edit-v3", { title, target: target.target, instruction, scope, attempt }), engine);
         if (engine === "subscription") await assertSubscriptionReady();
         const { data, reused, elapsedMs } = await paidJsonRequest(operationId, "부분 수정", BLOG_WRITING_MODEL, claudeDispatch(engine,
             { model: BLOG_WRITING_MODEL, max_tokens: 48000, thinking: { type: "adaptive" }, output_config: { effort: BLOG_EFFORT }, system, messages: [{ role: "user", content: user }] },

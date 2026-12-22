@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
 import { extractClaudeText } from "@/lib/ai/claude-text";
-import { SONNET_MODEL, minimalThinking } from "@/lib/ai/models";
+import { SONNET_MODEL, LIGHT_THINKING_ROOM, lightCall } from "@/lib/ai/models";
 
 
 export async function POST(request: NextRequest) {
@@ -23,8 +23,8 @@ export async function POST(request: NextRequest) {
             },
             body: JSON.stringify({
                 model: SONNET_MODEL,
-                thinking: minimalThinking(SONNET_MODEL),
-                max_tokens: 400,
+                ...lightCall(SONNET_MODEL),
+                max_tokens: 400 + LIGHT_THINKING_ROOM,
                 messages: [{
                     role: "user",
                     content: `당신은 법률 블로그 콘텐츠 요약 전문가입니다.

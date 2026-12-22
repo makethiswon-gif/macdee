@@ -51,46 +51,46 @@ const { paidBatchRequest, batchLineToStored, batchRetryReason, BATCH_PENDING, BA
 const { usageFromProvider } = require("../lib/blog-usage.ts");
 const { readManuscriptResponse } = require("../lib/blog-manuscript-response.ts");
 const { lowerEffort, BLOG_EFFORT } = require("../lib/ai/models.ts");
-const params = { model: "claude-opus-5-5", max_tokens: 128000, thinking: { type: "adaptive" }, output_config: { effort: "xhigh" }, messages: [{ role: "user", content: "x" }] };
+const params = { model: "claude-opus-5-6", max_tokens: 128000, thinking: { type: "adaptive" }, output_config: { effort: "xhigh" }, messages: [{ role: "user", content: "x" }] };
 const id = "a".repeat(64), id2 = "b".repeat(64), id3 = "c".repeat(64);
-const message = { id: "msg_1", type: "message", model: "claude-opus-5-5", role: "assistant", stop_reason: "end_turn", content: [{ type: "text", text: "원고" }], usage: { input_tokens: 1000, output_tokens: 20000 } };
+const message = { id: "msg_1", type: "message", model: "claude-opus-5-6", role: "assistant", stop_reason: "end_turn", content: [{ type: "text", text: "원고" }], usage: { input_tokens: 1000, output_tokens: 20000 } };
 // 라우트와 같은 다시 쓰기 규칙(app/api/admin/claude-blog-write/route.ts)
 const retry = { cutRetryEffort: lowerEffort(BLOG_EFFORT), isCut: (m) => { const p = readManuscriptResponse(m); return p.truncated && !p.complete && !p.refusal; } };
-const cut = { id: "msg_cut", type: "message", model: "claude-opus-5-5", role: "assistant", stop_reason: "max_tokens", content: [{ type: "thinking", thinking: "" }], usage: { input_tokens: 10500, output_tokens: 128000 } };
+const cut = { id: "msg_cut", type: "message", model: "claude-opus-5-6", role: "assistant", stop_reason: "max_tokens", content: [{ type: "thinking", thinking: "" }], usage: { input_tokens: 10500, output_tokens: 128000 } };
 const cutClosedBody = { ...cut, content: [{ type: "text", text: "===TITLE===\n제목\n===BODY===\n본문\n===FACTS===\n- 사실" }] };
-const done = { id: "msg_ok", type: "message", model: "claude-opus-5-5", role: "assistant", stop_reason: "end_turn", content: [{ type: "text", text: "===TITLE===\n제목\n===BODY===\n본문\n===FACTS===\n- 사실" }], usage: { input_tokens: 10500, output_tokens: 45000 } };
-const req = (opId, recoverOnly = true) => paidBatchRequest(opId, "블로그 원고", "claude-opus-5-5", params, { recoverOnly, retry });
+const done = { id: "msg_ok", type: "message", model: "claude-opus-5-6", role: "assistant", stop_reason: "end_turn", content: [{ type: "text", text: "===TITLE===\n제목\n===BODY===\n본문\n===FACTS===\n- 사실" }], usage: { input_tokens: 10500, output_tokens: 45000 } };
+const req = (opId, recoverOnly = true) => paidBatchRequest(opId, "블로그 원고", "claude-opus-5-6", params, { recoverOnly, retry });
 const isPending = (e) => e instanceof PaidOperationError && e.code === BATCH_PENDING && e.status === 202;
 const hex = (c) => c.repeat(64);
 
 (async () => {
     // 1) 복구만(recoverOnly)으로는 새로 맡기지 않는다.
-    await assert.rejects(paidBatchRequest(id, "블로그 원고", "claude-opus-5-5", params, { recoverOnly: true }), (e) => e.code === "response_not_found");
+    await assert.rejects(paidBatchRequest(id, "블로그 원고", "claude-opus-5-6", params, { recoverOnly: true }), (e) => e.code === "response_not_found");
     assert.equal(created(), 0);
 
     // 2) 처음 요청: 맡기고 바로 '처리 중'(202).
-    await assert.rejects(paidBatchRequest(id, "블로그 원고", "claude-opus-5-5", params), isPending);
+    await assert.rejects(paidBatchRequest(id, "블로그 원고", "claude-opus-5-6", params), isPending);
     assert.equal(created(), 1);
     assert.ok(files.has(`blog-paid-operations/${id}/batch.json`));
 
     // 3) 처리 중에는 다시 불러도(새 요청·복구 모두) 다시 맡기지 않는다.
-    await assert.rejects(paidBatchRequest(id, "블로그 원고", "claude-opus-5-5", params), (e) => e.code === BATCH_PENDING);
-    await assert.rejects(paidBatchRequest(id, "블로그 원고", "claude-opus-5-5", params, { recoverOnly: true }), (e) => e.code === BATCH_PENDING);
+    await assert.rejects(paidBatchRequest(id, "블로그 원고", "claude-opus-5-6", params), (e) => e.code === BATCH_PENDING);
+    await assert.rejects(paidBatchRequest(id, "블로그 원고", "claude-opus-5-6", params, { recoverOnly: true }), (e) => e.code === BATCH_PENDING);
     assert.equal(created(), 1, "중복 과금 없음");
 
     // 4) 끝나면 결과를 보존하고 처음 한 번만 비용을 센다.
     end(lastBatch(), { type: "succeeded", message });
-    const first = await paidBatchRequest(id, "블로그 원고", "claude-opus-5-5", params, { recoverOnly: true });
+    const first = await paidBatchRequest(id, "블로그 원고", "claude-opus-5-6", params, { recoverOnly: true });
     assert.equal(first.reused, false);
     assert.equal(first.data.content[0].text, "원고");
     assert.ok(first.requestId.startsWith("batch:"));
-    const again = await paidBatchRequest(id, "블로그 원고", "claude-opus-5-5", params);
+    const again = await paidBatchRequest(id, "블로그 원고", "claude-opus-5-6", params);
     assert.equal(again.reused, true);
     assert.equal(created(), 1);
 
     // 5) 비용 기록: Batch 는 반값.
-    const full = usageFromProvider("manuscript", "블로그 원고", "claude-opus-5-5", message, { reused: false });
-    const half = usageFromProvider("manuscript", "블로그 원고", "claude-opus-5-5", message, { reused: false, batch: true });
+    const full = usageFromProvider("manuscript", "블로그 원고", "claude-opus-5-6", message, { reused: false });
+    const half = usageFromProvider("manuscript", "블로그 원고", "claude-opus-5-6", message, { reused: false, batch: true });
     assert.ok(full.estimatedUsd > 0);
     assert.equal(Math.round(half.estimatedUsd * 1e6), Math.round(full.estimatedUsd * 0.5 * 1e6));
     assert.match(half.note, /Batch/);
@@ -111,15 +111,15 @@ const hex = (c) => c.repeat(64);
     assert.equal(batchRetryReason({ status: 200, text: JSON.stringify(cut), requestId: "req_stream", elapsedMs: 0 }, retry), null, "Batch 가 아닌 응답은 대상 아님");
 
     // 7) 다시 쓰기 규칙 없이 맡긴 예전 작업이 만료로 끝나면, 복구 확인은 새로 맡기지 않고 원인을 알려 준다.
-    await assert.rejects(paidBatchRequest(id2, "블로그 원고", "claude-opus-5-5", params), (e) => e.code === BATCH_PENDING);
+    await assert.rejects(paidBatchRequest(id2, "블로그 원고", "claude-opus-5-6", params), (e) => e.code === BATCH_PENDING);
     end(lastBatch(), { type: "expired" });
     const before7 = created();
-    await assert.rejects(paidBatchRequest(id2, "블로그 원고", "claude-opus-5-5", params, { recoverOnly: true }), (e) => e.code === "provider_rejected");
+    await assert.rejects(paidBatchRequest(id2, "블로그 원고", "claude-opus-5-6", params, { recoverOnly: true }), (e) => e.code === "provider_rejected");
     assert.equal(created(), before7);
 
     // 8) 맡기기 자체가 거절되면(과금 없음) 원인을 보존해 보여 준다.
     createStatus = 400;
-    await assert.rejects(paidBatchRequest(id3, "블로그 원고", "claude-opus-5-5", params), (e) => e.code === "provider_rejected");
+    await assert.rejects(paidBatchRequest(id3, "블로그 원고", "claude-opus-5-6", params), (e) => e.code === "provider_rejected");
     assert.ok(files.has(`blog-paid-operations/${id3}/response.json`));
     createStatus = 200;
 
@@ -147,7 +147,7 @@ const hex = (c) => c.repeat(64);
     assert.equal(fin.reused, false); assert.equal(fin.attempt, 2); assert.equal(fin.operationId, A, "화면은 처음 작업 ID 하나만 안다");
     assert.equal(fin.data.id, "msg_ok");
     assert.equal(fin.superseded.length, 1); assert.equal(fin.superseded[0].data.usage.output_tokens, 128000); assert.equal(fin.superseded[0].attempt, 1);
-    const cutCost = usageFromProvider("manuscript", "블로그 원고(한도에서 끊김)", "claude-opus-5-5", fin.superseded[0].data, { reused: false, batch: true });
+    const cutCost = usageFromProvider("manuscript", "블로그 원고(한도에서 끊김)", "claude-opus-5-6", fin.superseded[0].data, { reused: false, batch: true });
     assert.ok(Math.abs(cutCost.estimatedUsd - (10500 * 4 + 128000 * 20) / 1e6 * 0.5) < 1e-6, "끊긴 시도 비용 = 입력 1.05만·출력 12.8만 토큰 Batch 반값 ≈ $1.30");
     const fin2 = await req(A, false);
     assert.equal(fin2.reused, true); assert.deepEqual(fin2.superseded, [], "비용은 두 번 세지 않는다");
@@ -257,7 +257,7 @@ const hex = (c) => c.repeat(64);
     assert.match(route, /paidBatchRequest\(operationId/);
     assert.match(route, /const BATCH_MANUSCRIPT_MAX_TOKENS = 128_000;/);
     assert.match(route, /max_tokens: batch \? BATCH_MANUSCRIPT_MAX_TOKENS : 96000/);
-    assert.match(route, /cutRetryEffort: lowerEffort\(BLOG_EFFORT\)/);
+    assert.match(route, /cutRetryEffort: lowerEffort\(quick \? QUICK_EFFORT : BLOG_EFFORT\)/);
     assert.match(route, /recoverOnly: recoverOnly === true, retry \}/);
     assert.match(route, /retryUsage/);
     const page = fs.readFileSync("app/admin/blog-publish/page.tsx", "utf8");
