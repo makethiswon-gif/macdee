@@ -37,10 +37,6 @@
     {
       "path": "/api/cron/macdee-autopost",
       "schedule": "*/10 0-12,23 * * *"
-    },
-    {
-      "path": "/api/cron/warm-blog",
-      "schedule": "*/15 * * * *"
     }
   ]
 }

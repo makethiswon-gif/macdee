@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { loadSitemapGroups } from "@/lib/sitemap-groups";
 
+// 2026-12-23 예약에서 뺐다(vercel.json) — DB·서버를 서울로 옮겨 첫 열람이 0.3초쯤이라 필요 없고, 배포마다 글 전체를 다시 만드는 비용이 컸다.
+// 다시 켜려면 vercel.json crons 에 "/api/cron/warm-blog", "*/15 * * * *" 를 넣는다.
 // 배포 뒤 캐시 데우기(2026-11-12). 배포하면 변호사 블로그 글의 캐시(ISR)가 비어, 처음 여는 사람 — 대개 구글 봇 — 이
 // 글마다 몇 초를 기다렸다. 서치콘솔 '발견됨 - 현재 색인이 생성되지 않음' 1,560건의 원인 후보.
 // 15분마다 돌며, 지금 배포에서 사이트맵의 모든 주소를 한 번씩 열어 두었으면 바로 끝낸다(저장소 파일 하나 읽기).
