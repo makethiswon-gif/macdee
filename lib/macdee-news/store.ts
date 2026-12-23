@@ -1,0 +1,108 @@
+// 맥디(aimacdee.com, 별도 프로젝트 macdee-stock)의 뉴스와 시황 보관함.
+// 2026-12-23 대표 지시로 승인 방식: 자동 작업은 초안 보관함에만 쓰고, /admin/stock-news 에서 사람이 읽고 승인한 글만 공개 보관함으로 옮긴다.
+import { createClient } from "@supabase/supabase-js";
+
+export const PUBLIC_BUCKET = "macdee-news"; // 맥디가 읽는 곳. 주소를 알면 누구나 볼 수 있다
+export const DRAFT_BUCKET = "macdee-news-drafts"; // 승인 전 초안. 서버만 읽는다
+
+export interface Term { word: string; meaning: string }
+export interface NewsItem { url: string; source: string; tickers: string[]; title: string; body: string[]; why: string; terms: Term[]; sourceTitle: string; id?: string; approvedAt?: number }
+export interface Day { date: string; at: number; items: NewsItem[] }
+export interface View { who: string; role: string; title: string; points: string[]; date: string; url: string; approvedAt?: number }
+export interface Views { at: number; items: View[] }
+interface Done { id: string; url: string; title: string; action: "publish" | "drop"; at: number }
+export interface NewsDraft extends Day { done: Done[] }
+export interface ViewsDraft extends Views { dropped: string[] }
+
+/** 한 원문에서 두 건을 쓰는 날이 있어 주소만으로는 글을 가릴 수 없다. id 가 없는 것은 승인 방식 전에 올라간 글이다. */
+export const idOf = (i: NewsItem) => i.id ?? `${i.url} ${i.title}`;
+
+const base = () => `${process.env.NEXT_PUBLIC_SUPABASE_URL!}/storage/v1/object`;
+const storage = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!).storage;
+export const publicUrl = (name: string) => `${base()}/public/${PUBLIC_BUCKET}/${name}`;
+export const seoulDay = (t: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(t);
+
+/** 없는 파일이면 null. 그 밖의 실패는 던진다: null 로 넘기면 다음 쓰기가 지난 글을 통째로 지운다. */
+export async function read<T>(bucket: string, name: string): Promise<T | null> {
+    const secret = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+    const res = await fetch(`${base()}/${bucket}/${name}?t=${Date.now()}`, { headers: { apikey: secret, Authorization: `Bearer ${secret}` }, cache: "no-store", signal: AbortSignal.timeout(15000) });
+    if (res.ok) return await res.json() as T;
+    const why = await res.text();
+    if (res.status === 404 || (res.status === 400 && /not.?found/i.test(why))) return null;
+    throw new Error(`보관함 읽기 실패 ${name}: ${res.status} ${why.slice(0, 200)}`);
+}
+
+export async function write(bucket: string, name: string, value: unknown): Promise<void> {
+    const { error } = await storage().from(bucket).upload(name, JSON.stringify(value), { contentType: "application/json", upsert: true, cacheControl: bucket === PUBLIC_BUCKET ? "60" : "0" });
+    if (error) throw new Error(`저장 실패 ${name}: ${error.message}`);
+}
+
+/** 이미 있으면 그대로 둔다. */
+export async function ensureBuckets(): Promise<void> {
+    await storage().createBucket(PUBLIC_BUCKET, { public: true }).catch(() => null);
+    await storage().createBucket(DRAFT_BUCKET, { public: false }).catch(() => null);
+}
+
+export const newsDraft = (date: string) => read<NewsDraft>(DRAFT_BUCKET, `news/${date}.json`);
+export const liveNews = async () => (await read<{ days: Day[] }>(PUBLIC_BUCKET, "index.json")) ?? { days: [] };
+export const liveViews = async (): Promise<Views> => (await read<Views>(PUBLIC_BUCKET, "views.json")) ?? { at: 0, items: [] };
+export const viewsDraft = async (): Promise<ViewsDraft> => (await read<ViewsDraft>(DRAFT_BUCKET, "views.json")) ?? { at: 0, items: [], dropped: [] };
+
+/** 최근 며칠의 뉴스 초안. 새것부터. */
+export async function recentDrafts(days: number, now = Date.now()): Promise<NewsDraft[]> {
+    const dates = Array.from({ length: days }, (_, i) => seoulDay(now - i * 864e5));
+    return (await Promise.all(dates.map(newsDraft))).filter((d): d is NewsDraft => !!d);
+}
+
+async function putDay(index: { days: Day[] }, day: Day): Promise<void> {
+    const rest = index.days.filter((d) => d.date !== day.date);
+    if (day.items.length) await write(PUBLIC_BUCKET, `days/${day.date}.json`, day);
+    else { const { error } = await storage().from(PUBLIC_BUCKET).remove([`days/${day.date}.json`]); if (error) throw new Error(`지우기 실패: ${error.message}`); }
+    await write(PUBLIC_BUCKET, "index.json", { days: (day.items.length ? [day, ...rest] : rest).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 400) });
+}
+/** 사이트에서 내린 글은 되살릴 수 있게 초안 보관함에 남긴다. */
+const keepRemoved = (value: unknown) => write(DRAFT_BUCKET, `removed/${Date.now()}.json`, value);
+
+export type NewsEdit = Pick<NewsItem, "title" | "body" | "why" | "terms">;
+export type ViewEdit = Pick<View, "title" | "points">;
+export class NotFound extends Error { }
+
+/** 초안이면 올리고, 이미 올라가 있는 글이면 고친 내용과 확인 표시를 넣는다. */
+export async function publishNews(date: string, id: string, edit: NewsEdit): Promise<void> {
+    const now = Date.now(), index = await liveNews(), draft = await newsDraft(date), live = index.days.find((d) => d.date === date);
+    const waiting = draft?.items.find((i) => idOf(i) === id), item = waiting ?? live?.items.find((i) => idOf(i) === id);
+    if (!item) throw new NotFound("이미 처리한 글입니다.");
+    const next: NewsItem = { ...item, ...edit, id, approvedAt: now }, has = live?.items.some((i) => idOf(i) === id);
+    const items = live && has ? live.items.map((i) => (idOf(i) === id ? next : i)) : [...(live?.items ?? []), next].sort((a, b) => (idOf(a) < idOf(b) ? -1 : 1));
+    await putDay(index, { date, at: live?.at ?? now, items });
+    if (draft && waiting) await write(DRAFT_BUCKET, `news/${date}.json`, { ...draft, items: draft.items.filter((i) => idOf(i) !== id), done: [...draft.done, { id, url: item.url, title: edit.title, action: "publish", at: now }] } satisfies NewsDraft);
+}
+
+export async function dropNews(date: string, id: string): Promise<void> {
+    const now = Date.now(), draft = await newsDraft(date), waiting = draft?.items.find((i) => idOf(i) === id);
+    if (draft && waiting) return write(DRAFT_BUCKET, `news/${date}.json`, { ...draft, items: draft.items.filter((i) => idOf(i) !== id), done: [...draft.done, { id, url: waiting.url, title: waiting.title, action: "drop", at: now }] } satisfies NewsDraft);
+    const index = await liveNews(), live = index.days.find((d) => d.date === date), item = live?.items.find((i) => idOf(i) === id);
+    if (!live || !item) throw new NotFound("이미 처리한 글입니다.");
+    await keepRemoved({ kind: "news", date, item });
+    await putDay(index, { ...live, items: live.items.filter((i) => idOf(i) !== id) });
+}
+
+export async function publishView(url: string, who: string, edit: ViewEdit): Promise<void> {
+    const now = Date.now(), live = await liveViews(), draft = await viewsDraft(), same = (v: View) => v.url === url && v.who === who;
+    const waiting = draft.items.find(same), item = waiting ?? live.items.find(same);
+    if (!item) throw new NotFound("이미 처리한 글입니다.");
+    const fresh = (v: View) => now - Date.parse(v.date) < 14 * 864e5 || now - (v.approvedAt ?? 0) < 14 * 864e5;
+    const items = [{ ...item, ...edit, approvedAt: now }, ...live.items.filter((v) => v.who !== who && fresh(v))].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 10);
+    await write(PUBLIC_BUCKET, "views.json", { at: now, items } satisfies Views);
+    if (waiting) await write(DRAFT_BUCKET, "views.json", { ...draft, items: draft.items.filter((v) => !same(v)) } satisfies ViewsDraft);
+}
+
+export async function dropView(url: string, who: string): Promise<void> {
+    const draft = await viewsDraft(), same = (v: View) => v.url === url && v.who === who;
+    if (draft.items.some(same)) return write(DRAFT_BUCKET, "views.json", { ...draft, items: draft.items.filter((v) => !same(v)), dropped: [url, ...draft.dropped].slice(0, 100) } satisfies ViewsDraft);
+    const live = await liveViews(), item = live.items.find(same);
+    if (!item) throw new NotFound("이미 처리한 글입니다.");
+    await keepRemoved({ kind: "views", item });
+    await write(PUBLIC_BUCKET, "views.json", { ...live, items: live.items.filter((v) => !same(v)) } satisfies Views);
+    await write(DRAFT_BUCKET, "views.json", { ...draft, dropped: [url, ...draft.dropped].slice(0, 100) } satisfies ViewsDraft);
+}

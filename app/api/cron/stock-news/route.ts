@@ -1,14 +1,15 @@
-// 맥디(aimacdee.com, 별도 프로젝트 macdee-stock)에 올릴 종목 뉴스 세 건을 하루 한 번 쓴다.
-// 이 프로젝트에 등록된 Claude 키를 쓰려고 여기에 둔다. 결과는 공개 보관함 macdee-news 의 JSON 이고, 맥디는 그 파일만 읽는다.
+// 맥디(aimacdee.com, 별도 프로젝트 macdee-stock)에 올릴 종목 뉴스 세 건의 초안을 하루 한 번 쓴다.
+// 이 프로젝트에 등록된 Claude 키를 쓰려고 여기에 둔다. 맥디는 공개 보관함 macdee-news 의 JSON 만 읽는다.
+// 2026-12-23 대표 지시: 뉴스와 시황은 초안 보관함에만 쓴다. 대표가 /admin/stock-news 에서 읽고 승인해야 공개된다.
+// 회사·기관 발표 제목(kind=wire)만 지금처럼 바로 공개 보관함에 쓴다.
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
 import { OPUS_MODEL, SONNET_MODEL, STANDARD_EFFORT } from "@/lib/ai/models";
 import { extractClaudeText } from "@/lib/ai/claude-text";
+import { DRAFT_BUCKET, PUBLIC_BUCKET, ensureBuckets, liveNews, liveViews, newsDraft, publicUrl, read, recentDrafts, seoulDay, viewsDraft, write, type NewsDraft, type NewsItem, type View, type ViewsDraft } from "@/lib/macdee-news/store";
 
 export const maxDuration = 600;
 export const dynamic = "force-dynamic";
 
-const BUCKET = "macdee-news";
 const TICKERS = "SOXX, QQQ, SOXL, TQQQ, SPY, SMH, NVDA, AVGO, AMD, TSM, MU, INTC, ASML, TSLA, AAPL, MSFT, AMZN, META, GOOGL, PLTR";
 const SYMS = TICKERS.split(", ");
 // 회사와 기관이 직접 내는 발표 목록. 언론 기사는 아래 web_search·web_fetch 로만 읽는다(robots.txt 로 AI 를 막은 매체는 도구가 건너뛴다).
@@ -28,9 +29,6 @@ const FEEDS: Array<[string, string]> = [
 const BLOCKED = ["substack.com", "medium.com", "reddit.com", "x.com", "stocktwits.com", "fool.com", "seekingalpha.com", "zacks.com", "investorplace.com", "tipranks.com", "benzinga.com", "youtube.com"];
 
 interface Candidate { source: string; title: string; url: string; at: number }
-interface Item { url: string; source: string; tickers: string[]; title: string; body: string[]; why: string; terms: Array<{ word: string; meaning: string }> }
-interface Saved extends Item { sourceTitle: string }
-interface Day { date: string; at: number; items: Saved[] }
 interface Block { type: string; text?: string; content?: unknown }
 interface Usage { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number }
 interface Reply { content?: Block[]; stop_reason?: string; usage?: Usage }
@@ -44,7 +42,6 @@ function authorized(request: Request): boolean {
 
 const plain = (s: string) => s.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#0?39;|&apos;|&rsquo;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
 const stamp = (t: number, timeZone: string) => new Intl.DateTimeFormat("ko-KR", { timeZone, dateStyle: "full", timeStyle: "short" }).format(t);
-const seoulDay = (t: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(t);
 const key = (u: string) => u.split(/[?#]/)[0].replace(/\/$/, "");
 
 async function releases(used: Set<string>, hours = 48, max = 25): Promise<Candidate[]> {
@@ -111,16 +108,13 @@ async function claude(body: Record<string, unknown>): Promise<Reply> {
 }
 const price = (u: Usage, k = 1) => (k * (u.input_tokens! * 4 + u.output_tokens! * 20 + u.cache_read_input_tokens! * 0.2 + u.cache_creation_input_tokens! * 5)) / 1e6; // k: Sonnet 은 Opus 의 절반
 
-// 트레이더·투자자들이 공개한 시황을 모아 짧게 옮긴다(views.json). X 글은 자동 수집이 막혀 있어 맥디 화면에서 X 공식 삽입 창으로 따로 보여 준다.
-interface View { who: string; role: string; title: string; points: string[]; date: string; url: string }
+// 트레이더·투자자들이 공개한 시황을 모아 짧게 옮긴 초안을 쓴다. X 글은 자동 수집이 막혀 있어 맥디 화면에서 X 공식 삽입 창으로 따로 보여 준다.
 const VIEWS = {
     type: "object", additionalProperties: false, required: ["items"],
     properties: { items: { type: "array", items: { type: "object", additionalProperties: false, required: ["who", "role", "title", "points", "date", "url"], properties: { who: text, role: text, title: text, points: { type: "array", items: text }, date: text, url: text } } } },
 };
-type Reader = <T>(name: string) => Promise<T | null>;
-type Writer = (name: string, value: unknown) => Promise<void>;
-async function views(read: Reader, write: Writer, where: string, trace: { v: unknown }) {
-    const now = Date.now(), old = (await read<{ at: number; items: View[] }>("views.json"))?.items ?? [], direct = { allowed_callers: ["direct"] };
+async function views(trace: { v: unknown }) {
+    const now = Date.now(), live = (await liveViews()).items, pending = await viewsDraft(), old = [...pending.items, ...live], direct = { allowed_callers: ["direct"] };
     const draft = await claude({
         model: SONNET_MODEL, max_tokens: 24000, cache_control: { type: "ephemeral" }, output_config: { effort: STANDARD_EFFORT },
         tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 9, blocked_domains: ["reddit.com", "x.com", "stocktwits.com"], ...direct }, { type: "web_fetch_20260318", name: "web_fetch", max_uses: 12, max_content_tokens: 4000, blocked_domains: ["reddit.com", "x.com", "stocktwits.com"], ...direct }],
@@ -159,18 +153,20 @@ async function views(read: Reader, write: Writer, where: string, trace: { v: unk
     });
     const seen = new Set(mine.map((p) => p.url)), fresh = (JSON.parse(extractClaudeText(checked)).items as View[]).map((v) => ({ ...v, url: key(v.url) })).filter((v) => seen.has(v.url) && /^\d{4}-\d\d-\d\d$/.test(v.date) && now - Date.parse(v.date) < 32 * 864e5 && v.points.length);
     if (!fresh.length) throw new Error("대조를 통과한 시황이 없음");
-    const items = [...fresh, ...old.filter((o) => !fresh.some((v) => v.who === o.who) && now - Date.parse(o.date) < 14 * 864e5)].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 10);
-    await write("views.json", { at: now, items });
+    // 이미 올린 의견과 대표가 뺀 의견은 다시 묻지 않는다
+    const known = new Set([...live.map((v) => v.url), ...pending.dropped]), added = fresh.filter((v) => !known.has(v.url));
+    const items = [...added, ...pending.items.filter((o) => !added.some((v) => v.who === o.who) && now - Date.parse(o.date) < 14 * 864e5)].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 12);
+    await write(DRAFT_BUCKET, "views.json", { ...pending, at: now, items } satisfies ViewsDraft);
     const cost = `$${(price(draft.usage!, 0.5) + price(checked.usage!) + searches * 0.01).toFixed(3)}`;
-    console.log("[시황]", fresh.length, "건", cost);
-    return NextResponse.json({ ok: true, count: fresh.length, cost, where, usage: [draft.usage, checked.usage], trace: trace.v, items });
+    console.log("[시황 초안]", added.length, "건, 승인 대기", items.length, "건", cost);
+    return NextResponse.json({ ok: true, count: added.length, cost, usage: [draft.usage, checked.usage], trace: trace.v, items });
 }
 
 // 회사와 기관이 직접 낸 발표의 제목을 우리말로 옮겨 시간순으로 모은다(wire.json). 새 발표가 없으면 Claude 를 부르지 않는다.
 interface Wire { source: string; title: string; en: string; tickers: string[]; url: string; at: number }
 const WIRE = { type: "object", additionalProperties: false, required: ["items"], properties: { items: { type: "array", items: { type: "object", additionalProperties: false, required: ["n", "keep", "title", "tickers"], properties: { n: { type: "integer" }, keep: { type: "boolean" }, title: text, tickers: { type: "array", items: { type: "string", enum: SYMS } } } } } } };
-async function wire(read: Reader, write: Writer, where: string) {
-    const now = Date.now(), old = (await read<{ at: number; seen: string[]; items: Wire[] }>("wire.json")) ?? { at: 0, seen: [], items: [] };
+async function wire() {
+    const now = Date.now(), where = publicUrl("wire.json"), old = (await read<{ at: number; seen: string[]; items: Wire[] }>(PUBLIC_BUCKET, "wire.json")) ?? { at: 0, seen: [], items: [] };
     const list = await releases(new Set(old.seen), 14 * 24, 40);
     if (!list.length) return NextResponse.json({ ok: true, fresh: 0, where });
     const reply = await claude({
@@ -185,7 +181,7 @@ async function wire(read: Reader, write: Writer, where: string) {
     const got = new Map((JSON.parse(extractClaudeText(reply)).items as Array<{ n: number; keep: boolean; title: string; tickers: string[] }>).map((i) => [i.n, i]));
     const fresh = list.flatMap((c, i) => { const g = got.get(i); return g?.keep && g.title.trim() ? [{ source: c.source, title: g.title.trim(), en: c.title, tickers: g.tickers.slice(0, 3), url: c.url, at: c.at }] : []; });
     const items = [...fresh, ...old.items].filter((w) => now - w.at < 21 * 864e5).sort((a, b) => b.at - a.at).slice(0, 80);
-    await write("wire.json", { at: now, seen: [...list.filter((_, i) => got.has(i)).map((c) => key(c.url)), ...old.seen].slice(0, 400), items });
+    await write(PUBLIC_BUCKET, "wire.json", { at: now, seen: [...list.filter((_, i) => got.has(i)).map((c) => key(c.url)), ...old.seen].slice(0, 400), items });
     const u = reply.usage!, cost = `$${((u.input_tokens! * 0.1 + u.output_tokens! * 0.5) / 1e6).toFixed(5)}`;
     console.log("[속보]", fresh.length, "/", list.length, cost);
     return NextResponse.json({ ok: true, fresh: fresh.length, looked: list.length, cost, where, items });
@@ -194,19 +190,17 @@ async function wire(read: Reader, write: Writer, where: string) {
 export async function GET(request: Request) {
     if (!authorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ error: "ANTHROPIC_API_KEY 미설정" }, { status: 500 });
-    const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!).storage;
-    const read = async <T,>(name: string): Promise<T | null> => { const { data } = await db.from(BUCKET).download(name).catch(() => ({ data: null })); return data ? JSON.parse(await data.text()) : null; };
-    const write = async (name: string, value: unknown) => { const { error } = await db.from(BUCKET).upload(name, JSON.stringify(value), { contentType: "application/json", upsert: true, cacheControl: "60" }); if (error) throw new Error(`저장 실패 ${name}: ${error.message}`); };
-    const where = db.from(BUCKET).getPublicUrl("index.json").data.publicUrl;
     let trace: unknown = null;
     try {
-        await db.createBucket(BUCKET, { public: true }).catch(() => null); // 이미 있으면 그대로 쓴다
-        if (new URL(request.url).searchParams.get("kind") === "views") { const t = { v: null as unknown }; try { return await views(read, write, where, t); } catch (e) { trace = t.v; throw e; } }
-        if (new URL(request.url).searchParams.get("kind") === "wire") return await wire(read, write, where);
-        const now = Date.now(), date = seoulDay(now), index = (await read<{ days: Day[] }>("index.json")) ?? { days: [] };
-        if (index.days.some((d) => d.date === date) && new URL(request.url).searchParams.get("again") !== "1") return NextResponse.json({ ok: true, skipped: "오늘 글이 이미 있음", date });
-        const past = index.days.filter((d) => d.date !== date), used = new Set(past.flatMap((d) => d.items.map((i) => i.url)));
-        const list = await releases(used), said = past.slice(0, 5).flatMap((d) => d.items.map((i) => i.title));
+        const kind = new URL(request.url).searchParams.get("kind");
+        if (kind === "wire") return await wire();
+        await ensureBuckets();
+        if (kind === "views") { const t = { v: null as unknown }; try { return await views(t); } catch (e) { trace = t.v; throw e; } }
+        const now = Date.now(), date = seoulDay(now), index = await liveNews(), today = await newsDraft(date);
+        // 다시 쓰기(again=1)는 아직 한 건도 승인하거나 빼지 않은 날에만 한다
+        if (index.days.some((d) => d.date === date) || (today && (today.done.length || new URL(request.url).searchParams.get("again") !== "1"))) return NextResponse.json({ ok: true, skipped: "오늘 초안이나 글이 이미 있음", date });
+        const drafts = (await recentDrafts(6, now)).filter((d) => d.date !== date), known = [...drafts.flatMap((d) => [...d.items, ...d.done]), ...index.days.flatMap((d) => d.items)];
+        const list = await releases(new Set(known.map((i) => i.url))), said = [...new Set([...drafts.flatMap((d) => [...d.items, ...d.done]), ...index.days.slice(0, 5).flatMap((d) => d.items)].map((i) => i.title))];
 
         // 1) 찾고, 원문을 읽고, 쓴다
         const direct = { allowed_callers: ["direct"] };
@@ -232,7 +226,7 @@ ${RULES}
 [회사와 기관이 이틀 안에 낸 발표]
 ${list.map((c) => `- [${c.source}] ${c.title} ${c.url}`).join("\n") || "없음"}
 
-[최근 이미 올린 제목. 새 사실이 없으면 다시 쓰지 않습니다]
+[최근 이미 쓴 제목. 새 사실이 없으면 다시 쓰지 않습니다]
 ${said.map((x) => `- ${x}`).join("\n") || "없음"}
 
 오늘 올릴 세 건을 찾아 써 주세요.` }],
@@ -244,7 +238,7 @@ ${said.map((x) => `- ${x}`).join("\n") || "없음"}
         const mine = pages.filter((p) => p.url && p.text.length > 600 && written.includes(p.url));
         if (!mine.length) throw new Error(`원문을 읽고 쓴 글이 없음: ${written.slice(0, 500)}`);
 
-        // 2) 원문과 한 문장씩 대조해 틀린 곳을 고친다. 사람이 보지 않고 바로 올라가는 글이라 한 번 더 본다
+        // 2) 원문과 한 문장씩 대조해 틀린 곳을 고친다. 대표가 읽기 전에 먼저 거르는 단계다
         const checked = await claude({
             max_tokens: 16000, output_config: { effort: STANDARD_EFFORT, format: { type: "json_schema", schema: SCHEMA } },
             system: `당신은 뉴스 교열자입니다. 원문과 한국어 글을 한 문장씩 대조하고, 읽기 쉽게 다시 다듬습니다. 원문에 없는 사실, 틀린 숫자와 단위와 날짜, 말한 사람이 바뀐 곳, 사실과 전망이 섞인 곳을 원문에 맞게 고치거나 지웁니다. 어색한 번역 투도 자연스럽게 다듬습니다. 원문으로 뒷받침되지 않는 글은 items에서 통째로 뺍니다. 고칠 것이 없으면 그대로 둡니다.
@@ -255,15 +249,13 @@ ${RULES}`,
             messages: [{ role: "user", content: `${mine.map((p) => `<원문 url="${p.url}">\n${p.text}\n</원문>`).join("\n\n")}\n\n<글>\n${written}\n</글>` }],
         });
         const byUrl = new Map(mine.map((p) => [p.url, p]));
-        const items: Saved[] = (JSON.parse(extractClaudeText(checked)).items as Item[]).map((i) => ({ ...i, url: key(i.url) })).filter((i) => byUrl.has(i.url) && i.tickers.length && i.body.join("").length > 250).slice(0, 3).map((i) => ({ ...i, tickers: i.tickers.slice(0, 4), sourceTitle: byUrl.get(i.url)!.title }));
+        const items: NewsItem[] = (JSON.parse(extractClaudeText(checked)).items as NewsItem[]).map((i) => ({ ...i, url: key(i.url) })).filter((i) => byUrl.has(i.url) && i.tickers.length && i.body.join("").length > 250).slice(0, 3).map((i, n) => ({ ...i, id: `${date}-${n + 1}`, tickers: i.tickers.slice(0, 4), sourceTitle: byUrl.get(i.url)!.title }));
         if (!items.length) throw new Error("대조를 통과한 글이 없음");
 
-        const day: Day = { date, at: now, items };
-        await write(`days/${date}.json`, day);
-        await write("index.json", { days: [day, ...past].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 400) });
+        await write(DRAFT_BUCKET, `news/${date}.json`, { date, at: now, items, done: [] } satisfies NewsDraft);
         const cost = `$${(price(draft.usage!, 0.5) + price(checked.usage!) + searches * 0.01).toFixed(3)}`;
-        console.log("[종목 뉴스]", date, items.length, "건", cost);
-        return NextResponse.json({ ok: true, date, count: items.length, cost, where, usage: [draft.usage, checked.usage], trace, items });
+        console.log("[종목 뉴스 초안]", date, items.length, "건", cost);
+        return NextResponse.json({ ok: true, date, count: items.length, cost, usage: [draft.usage, checked.usage], trace, items });
     } catch (e) {
         console.error("[종목 뉴스]", e);
         return NextResponse.json({ error: e instanceof Error ? e.message : "실패", trace }, { status: 500 });
