@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
 import { chargeBilling, addOneMonth } from "@/lib/billing/charge";
-// 토스페이먼츠 API 키 접근 정책이 싱가포르(sin1, 프로젝트 기본 지역) 요청을 막는다(2026-12-03 22:01 차단 알림).
+// 토스페이먼츠 API 키 접근 정책이 싱가포르(sin1, 2026-12-23까지의 기본 지역) 요청을 막는다(2026-12-03 22:01 차단 알림).
 // 토스를 부르는 경로만 서울(icn1)에서 돌게 한다.
 export const preferredRegion = "icn1";
 
