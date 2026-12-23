@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { verifyAdminToken } from "@/lib/admin-auth";
-import { NotFound, dropNews, dropView, dropWire, idOf, liveNews, liveViews, liveWire, publishNews, publishView, publishWire, recentDrafts, seoulDay, viewsDraft, wireDraft, type NewsEdit, type NewsItem, type ViewEdit } from "@/lib/macdee-news/store";
+import { NotFound, dropNews, dropView, dropWire, idOf, liveNews, liveViews, liveWire, publishAll, publishNews, publishView, publishWire, recentDrafts, seoulDay, viewsDraft, wireDraft, type AllEdits, type NewsEdit, type NewsItem, type ViewEdit } from "@/lib/macdee-news/store";
 
 // 관리자 "맥디 뉴스 승인"(2026-12-23 대표 지시): 자동으로 쓴 초안을 읽고 승인해야 aimacdee.com 에 올라간다.
 //   GET   → 승인을 기다리는 뉴스·시황·공식 발표 제목과, 승인 방식 전에 올라가 아직 확인하지 않은 글
-//   POST  → { kind, action: "publish" | "drop", date+id(뉴스) | who+url(시황), item? } 한 건씩 처리. 공식 발표 제목은 { kind: "wire", action, items: [{ url, title }] } 로 여러 건도 받는다
+//   POST  → { kind, action: "publish" | "drop", date+id(뉴스) | who+url(시황), item? } 한 건씩 처리. 공식 발표 제목은 { kind: "wire", action, items: [{ url, title }] } 로 여러 건도 받는다.
+//           "전체 읽고 확인했음"은 { kind: "all", action: "publish", news, views, wire } 로 화면에 있던 글을 한꺼번에 받는다. 하나라도 칸이 잘못되면 아무것도 올리지 않는다
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
 const named = (i: NewsItem) => ({ ...i, id: idOf(i) });
@@ -48,6 +49,33 @@ function viewEdit(v: Record<string, unknown>): ViewEdit | string {
     return !title ? "제목을 80자 안으로 적어 주세요." : !points ? "요약이 비었거나 너무 깁니다. 다섯 줄, 한 줄은 400자까지입니다." : { title, points };
 }
 
+const short = (t: unknown) => { const s = typeof t === "string" ? t.trim() : ""; return s ? `"${s.slice(0, 24)}${s.length > 24 ? "…" : ""}": ` : ""; };
+/** 전체 확인 요청. 틀린 칸이 있으면 어느 글인지 붙여 알려 준다. */
+function allEdits(b: Record<string, unknown>): AllEdits | string {
+    const list = (v: unknown) => (Array.isArray(v) ? v : []) as Array<Record<string, unknown> & { item?: Record<string, unknown> }>, out: AllEdits = { news: [], views: [], wire: [] };
+    const news = list(b.news), views = list(b.views), wire = list(b.wire), str = (v: unknown) => (typeof v === "string" ? v : "");
+    if (!(news.length + views.length + wire.length) || Math.max(news.length, views.length, wire.length) > 80) return "요청이 잘못됐습니다.";
+    for (const n of news) {
+        const edit = newsEdit(n.item ?? {}), date = str(n.date), id = str(n.id);
+        if (!/^\d{4}-\d\d-\d\d$/.test(date) || !id) return "요청이 잘못됐습니다.";
+        if (typeof edit === "string") return short(n.item?.title) + edit;
+        out.news.push({ date, id, edit });
+    }
+    for (const v of views) {
+        const edit = viewEdit(v.item ?? {}), who = str(v.who), url = str(v.url);
+        if (!who || !url) return "요청이 잘못됐습니다.";
+        if (typeof edit === "string") return short(v.item?.title ?? who) + edit;
+        out.views.push({ who, url, date: str(v.date), edit });
+    }
+    for (const w of wire) {
+        const url = str(w.url), title = line(w.title, 120);
+        if (!url) return "요청이 잘못됐습니다.";
+        if (!title) return `${short(w.title)}공식 발표 제목을 120자 안으로 적어 주세요.`;
+        out.wire.push({ url, title });
+    }
+    return out;
+}
+
 export async function POST(request: Request) {
     if (!verifyAdminToken(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const b = await request.json().catch(() => ({})) as { kind?: string; action?: string; id?: string; url?: string; date?: string; who?: string; item?: Record<string, unknown>; items?: Array<{ url?: unknown; title?: unknown }> };
@@ -69,6 +97,9 @@ export async function POST(request: Request) {
             if (b.action === "drop") { if (edits.length > 1) return bad("빼기는 한 건씩만 됩니다."); await dropWire(edits[0].url); }
             else if (edits.some((e) => !e.title)) return bad("제목을 120자 안으로 적어 주세요.");
             else await publishWire(edits as Array<{ url: string; title: string }>);
+        } else if (b.kind === "all" && b.action === "publish") {
+            const edits = allEdits(b); if (typeof edits === "string") return bad(edits);
+            return NextResponse.json({ ok: true, count: await publishAll(edits) }, { headers });
         } else return bad("요청이 잘못됐습니다.");
         return NextResponse.json({ ok: true }, { headers });
     } catch (e) {

@@ -118,13 +118,26 @@ export const WIRE_DAYS = 21; // 이보다 오래된 발표는 초안과 사이�
 const recentWire = (w: Wire) => Date.now() - w.at < WIRE_DAYS * 864e5;
 
 /** 제목은 짧아서 여러 건을 한 번에 올릴 수 있다. 이미 처리한 것은 건너뛴다. */
-export async function publishWire(edits: Array<{ url: string; title: string }>): Promise<void> {
+export async function publishWire(edits: Array<{ url: string; title: string }>): Promise<number> {
     const now = Date.now(), live = await liveWire(), draft = await wireDraft(), titles = new Map(edits.map((e) => [e.url, e.title]));
     const byUrl = new Map([...live.items, ...draft.items].map((w) => [w.url, w])); // 양쪽에 있으면 초안이 새것이다
     const ready = [...titles].flatMap(([url, title]) => { const w = byUrl.get(url); return w ? [{ ...w, title, approvedAt: now }] : []; });
     if (!ready.length) throw new NotFound("이미 처리한 제목입니다.");
     await write(PUBLIC_BUCKET, "wire.json", { ...live, at: now, items: [...ready, ...live.items.filter((w) => !titles.has(w.url))].filter(recentWire).sort((a, b) => b.at - a.at).slice(0, 80) } satisfies Wires);
     if (draft.items.some((w) => titles.has(w.url))) await write(DRAFT_BUCKET, "wire.json", { ...draft, items: draft.items.filter((w) => !titles.has(w.url)) } satisfies Wires);
+    return ready.length;
+}
+
+export interface AllEdits { news: Array<{ date: string; id: string; edit: NewsEdit }>; views: Array<{ who: string; url: string; date: string; edit: ViewEdit }>; wire: Array<{ url: string; title: string }> }
+/** "전체 읽고 확인했음": 화면에 있던 글을 모두 올리거나 확인 표시를 넣고 처리한 건수를 돌려준다. 같은 파일을 고치므로 차례로 하고, 그사이 처리한 글은 건너뛴다. */
+export async function publishAll({ news, views, wire }: AllEdits): Promise<number> {
+    let count = 0;
+    const each = async (run: () => Promise<number | void>) => { try { count += (await run()) ?? 1; } catch (e) { if (!(e instanceof NotFound)) throw e; } };
+    for (const n of news) await each(() => publishNews(n.date, n.id, n.edit));
+    // 한 사람의 시황은 하나만 남으므로 오래된 것부터 올려 새것이 남게 한다
+    for (const v of [...views].sort((a, b) => (a.date < b.date ? -1 : 1))) await each(() => publishView(v.url, v.who, v.edit));
+    if (wire.length) await each(() => publishWire(wire));
+    return count;
 }
 
 export async function dropWire(url: string): Promise<void> {
