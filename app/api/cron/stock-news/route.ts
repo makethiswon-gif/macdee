@@ -1,11 +1,10 @@
 // 맥디(aimacdee.com, 별도 프로젝트 macdee-stock)에 올릴 종목 뉴스 세 건의 초안을 하루 한 번 쓴다.
 // 이 프로젝트에 등록된 Claude 키를 쓰려고 여기에 둔다. 맥디는 공개 보관함 macdee-news 의 JSON 만 읽는다.
-// 2026-12-23 대표 지시: 뉴스와 시황은 초안 보관함에만 쓴다. 대표가 /admin/stock-news 에서 읽고 승인해야 공개된다.
-// 회사·기관 발표 제목(kind=wire)만 지금처럼 바로 공개 보관함에 쓴다.
+// 2026-12-23 대표 지시: 뉴스와 시황, 회사·기관 발표 제목 모두 초안 보관함에만 쓴다. 대표가 /admin/stock-news 에서 읽고 승인해야 공개된다.
 import { NextResponse } from "next/server";
 import { OPUS_MODEL, SONNET_MODEL, STANDARD_EFFORT } from "@/lib/ai/models";
 import { extractClaudeText } from "@/lib/ai/claude-text";
-import { DRAFT_BUCKET, PUBLIC_BUCKET, ensureBuckets, liveNews, liveViews, newsDraft, publicUrl, read, recentDrafts, seoulDay, viewsDraft, write, type NewsDraft, type NewsItem, type View, type ViewsDraft } from "@/lib/macdee-news/store";
+import { DRAFT_BUCKET, WIRE_DAYS, ensureBuckets, liveNews, liveViews, liveWire, newsDraft, recentDrafts, seoulDay, viewsDraft, wireDraft, write, type NewsDraft, type NewsItem, type View, type ViewsDraft, type Wire, type Wires } from "@/lib/macdee-news/store";
 
 export const maxDuration = 600;
 export const dynamic = "force-dynamic";
@@ -40,7 +39,7 @@ function authorized(request: Request): boolean {
     return !!secret && request.headers.get("authorization") === `Bearer ${secret}`;
 }
 
-const plain = (s: string) => s.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#0?39;|&apos;|&rsquo;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
+const plain = (s: string) => s.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#0?39;|&apos;|&rsquo;/g, "'").replace(/&quot;/g, '"').replace(/&#(\d{2,6});/g, (_, n) => String.fromCodePoint(+n)).replace(/\s+/g, " ").trim();
 const stamp = (t: number, timeZone: string) => new Intl.DateTimeFormat("ko-KR", { timeZone, dateStyle: "full", timeStyle: "short" }).format(t);
 const key = (u: string) => u.split(/[?#]/)[0].replace(/\/$/, "");
 
@@ -114,7 +113,7 @@ const VIEWS = {
     properties: { items: { type: "array", items: { type: "object", additionalProperties: false, required: ["who", "role", "title", "points", "date", "url"], properties: { who: text, role: text, title: text, points: { type: "array", items: text }, date: text, url: text } } } },
 };
 async function views(trace: { v: unknown }) {
-    const now = Date.now(), live = (await liveViews()).items, pending = await viewsDraft(), old = [...pending.items, ...live], direct = { allowed_callers: ["direct"] };
+    const now = Date.now(), old = [...(await viewsDraft()).items, ...(await liveViews()).items], direct = { allowed_callers: ["direct"] };
     const draft = await claude({
         model: SONNET_MODEL, max_tokens: 24000, cache_control: { type: "ephemeral" }, output_config: { effort: STANDARD_EFFORT },
         tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 9, blocked_domains: ["reddit.com", "x.com", "stocktwits.com"], ...direct }, { type: "web_fetch_20260318", name: "web_fetch", max_uses: 12, max_content_tokens: 4000, blocked_domains: ["reddit.com", "x.com", "stocktwits.com"], ...direct }],
@@ -153,7 +152,8 @@ async function views(trace: { v: unknown }) {
     });
     const seen = new Set(mine.map((p) => p.url)), fresh = (JSON.parse(extractClaudeText(checked)).items as View[]).map((v) => ({ ...v, url: key(v.url) })).filter((v) => seen.has(v.url) && /^\d{4}-\d\d-\d\d$/.test(v.date) && now - Date.parse(v.date) < 32 * 864e5 && v.points.length);
     if (!fresh.length) throw new Error("대조를 통과한 시황이 없음");
-    // 이미 올린 의견과 대표가 뺀 의견은 다시 묻지 않는다
+    // 이미 올린 의견과 대표가 뺀 의견은 다시 묻지 않는다. 쓰는 몇 분 사이에 승인한 것이 있을 수 있어 지금 상태를 다시 읽는다
+    const live = (await liveViews()).items, pending = await viewsDraft();
     const known = new Set([...live.map((v) => v.url), ...pending.dropped]), added = fresh.filter((v) => !known.has(v.url));
     const items = [...added, ...pending.items.filter((o) => !added.some((v) => v.who === o.who) && now - Date.parse(o.date) < 14 * 864e5)].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 12);
     await write(DRAFT_BUCKET, "views.json", { ...pending, at: now, items } satisfies ViewsDraft);
@@ -162,13 +162,11 @@ async function views(trace: { v: unknown }) {
     return NextResponse.json({ ok: true, count: added.length, cost, usage: [draft.usage, checked.usage], trace: trace.v, items });
 }
 
-// 회사와 기관이 직접 낸 발표의 제목을 우리말로 옮겨 시간순으로 모은다(wire.json). 새 발표가 없으면 Claude 를 부르지 않는다.
-interface Wire { source: string; title: string; en: string; tickers: string[]; url: string; at: number }
+// 회사와 기관이 직접 낸 발표의 제목을 우리말로 옮긴 초안을 쓴다. 새 발표가 없으면 Claude 를 부르지 않는다.
 const WIRE = { type: "object", additionalProperties: false, required: ["items"], properties: { items: { type: "array", items: { type: "object", additionalProperties: false, required: ["n", "keep", "title", "tickers"], properties: { n: { type: "integer" }, keep: { type: "boolean" }, title: text, tickers: { type: "array", items: { type: "string", enum: SYMS } } } } } } };
 async function wire() {
-    const now = Date.now(), where = publicUrl("wire.json"), old = (await read<{ at: number; seen: string[]; items: Wire[] }>(PUBLIC_BUCKET, "wire.json")) ?? { at: 0, seen: [], items: [] };
-    const list = await releases(new Set(old.seen), 14 * 24, 40);
-    if (!list.length) return NextResponse.json({ ok: true, fresh: 0, where });
+    const now = Date.now(), list = await releases(new Set((await wireDraft()).seen), 14 * 24, 40);
+    if (!list.length) return NextResponse.json({ ok: true, fresh: 0 });
     const reply = await claude({
         model: "claude-haiku-5-5", max_tokens: 12000, output_config: { effort: STANDARD_EFFORT, format: { type: "json_schema", schema: WIRE } },
         system: `미국 주식을 보는 한국 개인 투자자에게 회사와 기관의 발표 제목을 전합니다. 번호마다 하나씩 답합니다.
@@ -179,12 +177,15 @@ async function wire() {
         messages: [{ role: "user", content: list.map((c, i) => `${i}. [${c.source}] ${c.title}`).join("\n") }],
     });
     const got = new Map((JSON.parse(extractClaudeText(reply)).items as Array<{ n: number; keep: boolean; title: string; tickers: string[] }>).map((i) => [i.n, i]));
-    const fresh = list.flatMap((c, i) => { const g = got.get(i); return g?.keep && g.title.trim() ? [{ source: c.source, title: g.title.trim(), en: c.title, tickers: g.tickers.slice(0, 3), url: c.url, at: c.at }] : []; });
-    const items = [...fresh, ...old.items].filter((w) => now - w.at < 21 * 864e5).sort((a, b) => b.at - a.at).slice(0, 80);
-    await write(PUBLIC_BUCKET, "wire.json", { at: now, seen: [...list.filter((_, i) => got.has(i)).map((c) => key(c.url)), ...old.seen].slice(0, 400), items });
+    const fresh: Wire[] = list.flatMap((c, i) => { const g = got.get(i); return g?.keep && g.title.trim() ? [{ source: c.source, title: g.title.trim(), en: c.title, tickers: g.tickers.slice(0, 3), url: c.url, at: c.at }] : []; });
+    // 옮기는 사이에 승인하거나 뺀 것이 있을 수 있어 지금 상태를 다시 읽고 더한다
+    const old = await wireDraft(), known = new Set([...old.items, ...(await liveWire()).items].map((w) => w.url));
+    const items = [...fresh.filter((w) => !known.has(w.url)), ...old.items].filter((w) => now - w.at < WIRE_DAYS * 864e5).sort((a, b) => b.at - a.at).slice(0, 80);
+    await ensureBuckets();
+    await write(DRAFT_BUCKET, "wire.json", { at: now, seen: [...list.filter((_, i) => got.has(i)).map((c) => key(c.url)), ...old.seen].slice(0, 400), items } satisfies Wires);
     const u = reply.usage!, cost = `$${((u.input_tokens! * 0.1 + u.output_tokens! * 0.5) / 1e6).toFixed(5)}`;
-    console.log("[속보]", fresh.length, "/", list.length, cost);
-    return NextResponse.json({ ok: true, fresh: fresh.length, looked: list.length, cost, where, items });
+    console.log("[공식 발표 초안]", fresh.length, "/", list.length, "건, 승인 대기", items.length, "건", cost);
+    return NextResponse.json({ ok: true, fresh: fresh.length, looked: list.length, cost, items });
 }
 
 export async function GET(request: Request) {

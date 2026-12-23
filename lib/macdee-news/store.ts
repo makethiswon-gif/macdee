@@ -1,4 +1,4 @@
-// 맥디(aimacdee.com, 별도 프로젝트 macdee-stock)의 뉴스와 시황 보관함.
+// 맥디(aimacdee.com, 별도 프로젝트 macdee-stock)의 뉴스와 시황, 공식 발표 제목 보관함.
 // 2026-12-23 대표 지시로 승인 방식: 자동 작업은 초안 보관함에만 쓰고, /admin/stock-news 에서 사람이 읽고 승인한 글만 공개 보관함으로 옮긴다.
 import { createClient } from "@supabase/supabase-js";
 
@@ -13,13 +13,16 @@ export interface Views { at: number; items: View[] }
 interface Done { id: string; url: string; title: string; action: "publish" | "drop"; at: number }
 export interface NewsDraft extends Day { done: Done[] }
 export interface ViewsDraft extends Views { dropped: string[] }
+/** 회사와 기관이 낸 발표의 제목. en 은 영어 원제목, at 은 발표 시각. */
+export interface Wire { source: string; title: string; en: string; tickers: string[]; url: string; at: number; approvedAt?: number }
+/** seen: 이미 살펴본 발표 주소. 다시 옮기지 않는다. */
+export interface Wires { at: number; seen: string[]; items: Wire[] }
 
 /** 한 원문에서 두 건을 쓰는 날이 있어 주소만으로는 글을 가릴 수 없다. id 가 없는 것은 승인 방식 전에 올라간 글이다. */
 export const idOf = (i: NewsItem) => i.id ?? `${i.url} ${i.title}`;
 
 const base = () => `${process.env.NEXT_PUBLIC_SUPABASE_URL!}/storage/v1/object`;
 const storage = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!).storage;
-export const publicUrl = (name: string) => `${base()}/public/${PUBLIC_BUCKET}/${name}`;
 export const seoulDay = (t: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(t);
 
 /** 없는 파일이면 null. 그 밖의 실패는 던진다: null 로 넘기면 다음 쓰기가 지난 글을 통째로 지운다. */
@@ -47,6 +50,10 @@ export const newsDraft = (date: string) => read<NewsDraft>(DRAFT_BUCKET, `news/$
 export const liveNews = async () => (await read<{ days: Day[] }>(PUBLIC_BUCKET, "index.json")) ?? { days: [] };
 export const liveViews = async (): Promise<Views> => (await read<Views>(PUBLIC_BUCKET, "views.json")) ?? { at: 0, items: [] };
 export const viewsDraft = async (): Promise<ViewsDraft> => (await read<ViewsDraft>(DRAFT_BUCKET, "views.json")) ?? { at: 0, items: [], dropped: [] };
+
+export const liveWire = async (): Promise<Wires> => (await read<Wires>(PUBLIC_BUCKET, "wire.json")) ?? { at: 0, seen: [], items: [] };
+/** 승인 방식 전에는 공개 보관함의 seen 을 썼다. 초안 파일이 아직 없으면 그것을 이어받아 지난 발표를 다시 묻지 않는다. */
+export const wireDraft = async (): Promise<Wires> => (await read<Wires>(DRAFT_BUCKET, "wire.json")) ?? { at: 0, seen: (await liveWire()).seen, items: [] };
 
 /** 최근 며칠의 뉴스 초안. 새것부터. */
 export async function recentDrafts(days: number, now = Date.now()): Promise<NewsDraft[]> {
@@ -105,4 +112,26 @@ export async function dropView(url: string, who: string): Promise<void> {
     await keepRemoved({ kind: "views", item });
     await write(PUBLIC_BUCKET, "views.json", { ...live, items: live.items.filter((v) => !same(v)) } satisfies Views);
     await write(DRAFT_BUCKET, "views.json", { ...draft, dropped: [url, ...draft.dropped].slice(0, 100) } satisfies ViewsDraft);
+}
+
+export const WIRE_DAYS = 21; // 이보다 오래된 발표는 초안과 사이트에서 빠진다
+const recentWire = (w: Wire) => Date.now() - w.at < WIRE_DAYS * 864e5;
+
+/** 제목은 짧아서 여러 건을 한 번에 올릴 수 있다. 이미 처리한 것은 건너뛴다. */
+export async function publishWire(edits: Array<{ url: string; title: string }>): Promise<void> {
+    const now = Date.now(), live = await liveWire(), draft = await wireDraft(), titles = new Map(edits.map((e) => [e.url, e.title]));
+    const byUrl = new Map([...live.items, ...draft.items].map((w) => [w.url, w])); // 양쪽에 있으면 초안이 새것이다
+    const ready = [...titles].flatMap(([url, title]) => { const w = byUrl.get(url); return w ? [{ ...w, title, approvedAt: now }] : []; });
+    if (!ready.length) throw new NotFound("이미 처리한 제목입니다.");
+    await write(PUBLIC_BUCKET, "wire.json", { ...live, at: now, items: [...ready, ...live.items.filter((w) => !titles.has(w.url))].filter(recentWire).sort((a, b) => b.at - a.at).slice(0, 80) } satisfies Wires);
+    if (draft.items.some((w) => titles.has(w.url))) await write(DRAFT_BUCKET, "wire.json", { ...draft, items: draft.items.filter((w) => !titles.has(w.url)) } satisfies Wires);
+}
+
+export async function dropWire(url: string): Promise<void> {
+    const draft = await wireDraft();
+    if (draft.items.some((w) => w.url === url)) return write(DRAFT_BUCKET, "wire.json", { ...draft, items: draft.items.filter((w) => w.url !== url) } satisfies Wires);
+    const live = await liveWire(), item = live.items.find((w) => w.url === url);
+    if (!item) throw new NotFound("이미 처리한 제목입니다.");
+    await keepRemoved({ kind: "wire", item });
+    await write(PUBLIC_BUCKET, "wire.json", { ...live, items: live.items.filter((w) => w.url !== url) } satisfies Wires);
 }

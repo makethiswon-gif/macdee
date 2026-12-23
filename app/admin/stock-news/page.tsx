@@ -1,11 +1,11 @@
 "use client";
 
-// 관리자 "맥디 주식 뉴스 승인"(2026-12-23 대표 지시): AI가 쓴 뉴스·시황 초안을 읽고 고친 뒤 한 건씩 승인한다. 승인한 글만 aimacdee.com 에 올라간다.
+// 관리자 "맥디 주식 뉴스 승인"(2026-12-23 대표 지시): AI가 쓴 뉴스·시황 초안과 우리말로 옮긴 공식 발표 제목을 읽고 고친 뒤 승인한다. 승인한 글만 aimacdee.com 에 올라간다.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, ExternalLink, Loader2, RefreshCw, Trash2 } from "lucide-react";
-import type { Day, NewsItem, View, Views } from "@/lib/macdee-news/store";
+import type { Day, NewsItem, View, Views, Wire } from "@/lib/macdee-news/store";
 
-interface Data { today: string; news: Day[]; views: Views; liveNews: Day[]; liveViews: Views }
+interface Data { today: string; news: Day[]; views: Views; liveNews: Day[]; liveViews: Views; wire: Wire[]; liveWire: Wire[] }
 type Send = (key: string, body: Record<string, unknown>, done: string) => Promise<void>;
 
 const kd = (d: string) => { const [, m, day] = d.split("-").map(Number); return `${m}월 ${day}일`; };
@@ -81,6 +81,43 @@ function ViewCard({ item, live, busy, send }: { item: View; live: boolean; busy:
     );
 }
 
+// 공식 발표 제목은 짧고 여러 건이라 목록으로 보고 한 번에 올릴 수 있게 한다
+function WireList({ items, live, busy, send }: { items: Wire[]; live: boolean; busy: string; send: Send }) {
+    const [titles, setTitles] = useState<Record<string, string>>({}), [sure, setSure] = useState(""); // sure: 한 번 더 묻는 중인 단추
+    const prefix = live ? "live wire" : "wire", titleOf = (w: Wire) => titles[w.url] ?? w.title, pick = (list: Wire[]) => list.map((w) => ({ url: w.url, title: titleOf(w) }));
+    const publish = (id: string, list: Wire[]) => { setSure(""); void send(id, { kind: "wire", action: "publish", items: pick(list) }, live ? `${list.length}건에 확인 표시를 넣었습니다.` : `${list.length}건을 올렸습니다.`); };
+    const small = "inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 text-sm disabled:opacity-40", all = `${prefix} all`;
+    return (
+        <div className={card}>
+            <ul className="divide-y divide-white/[0.07]">
+                {items.map((w) => {
+                    const id = `${prefix} ${w.url}`;
+                    return (
+                        <li key={w.url} className="space-y-2 py-4 first:pt-0">
+                            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-white/50">{w.source} · {time(w.at)}{w.tickers.length ? ` · ${w.tickers.join(" · ")}` : ""}</span><Source url={w.url} name={`(${host(w.url)})`} /></div>
+                            <p lang="en" className="break-words text-sm leading-6 text-white/55">{w.en.replace(/&#(\d{2,6});/g, (_, n) => String.fromCodePoint(+n))}</p>
+                            <Field label="우리말 제목" value={titleOf(w)} onChange={(v) => setTitles((t) => ({ ...t, [w.url]: v }))} />
+                            <div className="flex flex-wrap items-center gap-2">
+                                <button onClick={() => publish(id, [w])} disabled={!!busy} className={`${small} bg-[#3563AE] font-medium text-white`}>{busy === id ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}{live ? "확인했음" : "올리기"}</button>
+                                {sure === id ? <>
+                                    <button onClick={() => { setSure(""); void send(id, { kind: "wire", action: "drop", items: pick([w]) }, live ? "사이트에서 내렸습니다." : "뺐습니다."); }} disabled={!!busy} className={`${small} bg-red-500/20 text-red-200`}>{live ? "사이트에서 내립니다" : "올리지 않습니다"}</button>
+                                    <button onClick={() => setSure("")} className="min-h-11 px-3 text-sm text-white/50">취소</button>
+                                </> : <button onClick={() => setSure(id)} disabled={!!busy} className={`${small} border border-white/[0.12] text-white/70`}><Trash2 size={14} />{live ? "내리기" : "빼기"}</button>}
+                            </div>
+                        </li>
+                    );
+                })}
+            </ul>
+            {items.length > 1 && <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.07] pt-4">
+                {sure === all ? <>
+                    <button onClick={() => publish(all, items)} disabled={!!busy} className={`${small} bg-[#3563AE] font-medium text-white`}>{live ? `${items.length}건 모두 읽고 확인했습니다` : `${items.length}건 모두 읽었고 올립니다`}</button>
+                    <button onClick={() => setSure("")} className="min-h-11 px-3 text-sm text-white/50">취소</button>
+                </> : <button onClick={() => setSure(all)} disabled={!!busy} className={`${small} border border-white/[0.12] text-white/80`}>{busy === all ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}{live ? `남은 ${items.length}건 모두 확인했음` : `남은 ${items.length}건 모두 올리기`}</button>}
+            </div>}
+        </div>
+    );
+}
+
 export default function StockNewsPage() {
     const [data, setData] = useState<Data | null>(null);
     const [error, setError] = useState(""), [message, setMessage] = useState(""), [busy, setBusy] = useState(""), [loading, setLoading] = useState(false);
@@ -105,20 +142,21 @@ export default function StockNewsPage() {
             // 이 카드만 치운다. 새로 불러오면 다른 카드에서 고치던 글이 사라질 수 있다
             const rest = (days: Day[]) => days.map((x) => ({ ...x, items: x.items.filter((i) => `news ${x.date} ${i.id}` !== key) })).filter((x) => x.items.length);
             const left = (v: Views) => ({ ...v, items: v.items.filter((i) => `views ${i.who} ${i.url}` !== key) });
-            setData((x) => x && { ...x, news: rest(x.news), views: left(x.views), liveNews: rest(x.liveNews), liveViews: left(x.liveViews) });
+            const sent = new Set(body.kind === "wire" ? (body.items as Array<{ url: string }>).map((i) => i.url) : []), wires = (v: Wire[]) => v.filter((w) => !sent.has(w.url));
+            setData((x) => x && { ...x, wire: wires(x.wire), liveWire: wires(x.liveWire), news: rest(x.news), views: left(x.views), liveNews: rest(x.liveNews), liveViews: left(x.liveViews) });
             setMessage(`${done} 사이트에는 10분쯤 안에 반영됩니다.`);
         } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
         finally { setBusy(""); }
     };
 
-    const waiting = data ? data.news.reduce((n, d) => n + d.items.length, 0) + data.views.items.length : 0, old = data ? data.liveNews.reduce((n, d) => n + d.items.length, 0) + data.liveViews.items.length : 0;
+    const waiting = data ? data.news.reduce((n, d) => n + d.items.length, 0) + data.views.items.length + data.wire.length : 0, old = data ? data.liveNews.reduce((n, d) => n + d.items.length, 0) + data.liveViews.items.length + data.liveWire.length : 0;
     const h2 = "pt-2 text-[15px] font-semibold text-white";
     return (
         <div className="w-full min-w-0 max-w-[760px] space-y-4 pb-20">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                     <h1 className="text-[19px] font-semibold text-white">맥디 주식 뉴스 승인</h1>
-                    <p className="mt-1 text-sm leading-6 text-white/50">초안은 뉴스가 매일 아침 7시, 시황이 월·수·금 7시 20분에 만들어집니다. 읽고 고친 뒤 승인한 글만 <a href="https://aimacdee.com/news" target="_blank" rel="noreferrer" className="text-sky-300 hover:underline">aimacdee.com</a>에 올라갑니다.</p>
+                    <p className="mt-1 text-sm leading-6 text-white/50">초안은 뉴스가 매일 아침 7시, 시황이 월·수·금 7시 20분에 만들어지고, 공식 발표 제목은 새 발표가 나올 때마다 들어옵니다. 읽고 고친 뒤 승인한 글만 <a href="https://aimacdee.com/news" target="_blank" rel="noreferrer" className="text-sky-300 hover:underline">aimacdee.com</a>에 올라갑니다.</p>
                 </div>
                 <button onClick={() => void load()} disabled={loading || !!busy} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#1A2035] px-3 text-[13px] text-[#D1D5DE] disabled:opacity-40">{loading ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}새로고침</button>
             </div>
@@ -140,11 +178,20 @@ export default function StockNewsPage() {
                     {data.views.items.map((i) => <ViewCard key={`${data.views.at} ${i.who} ${i.url}`} item={i} live={false} busy={busy} send={send} />)}
                 </section>}
 
+                {data.wire.length > 0 && <section className="space-y-3">
+                    <h3 className="text-sm text-white/70">회사와 기관의 공식 발표 제목 {data.wire.length}건</h3>
+                    <WireList items={data.wire} live={false} busy={busy} send={send} />
+                </section>}
+
                 {old > 0 && <section className="space-y-3 border-t border-white/[0.08] pt-4">
                     <h2 className={h2}>이미 올라가 있지만 아직 확인하지 않은 글 {old}건</h2>
                     <p className="text-sm leading-6 text-white/45">승인 방식으로 바꾸기 전에 자동으로 올라간 글입니다. 확인하면 고친 내용이 사이트에 반영됩니다.</p>
                     {data.liveNews.flatMap((d) => d.items.map((i) => <NewsCard key={`live ${d.date} ${i.id}`} item={i} date={d.date} live busy={busy} send={send} />))}
                     {data.liveViews.items.map((i) => <ViewCard key={`live ${i.who} ${i.url}`} item={i} live busy={busy} send={send} />)}
+                    {data.liveWire.length > 0 && <>
+                        <h3 className="pt-2 text-sm text-white/70">회사와 기관의 공식 발표 제목 {data.liveWire.length}건</h3>
+                        <WireList items={data.liveWire} live busy={busy} send={send} />
+                    </>}
                 </section>}
             </>}
             {!data && !error && <Loader2 size={18} className="animate-spin text-white/50" />}
