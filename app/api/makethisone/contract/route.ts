@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const name = String(body.name || "").replace(/\s+/g, " ").trim().slice(0, 80);
     const email = String(body.email || "").trim().slice(0, 120);
     const phone = String(body.phone || "").replace(/[^\d\-+ ]/g, "").trim().slice(0, 20);
-    if (name.length < 2) return NextResponse.json({ error: "광고주(사무소명 또는 성명)를 입력해 주세요." }, { status: 400 });
+    if (name.length < 2) return NextResponse.json({ error: product.site ? "발주자(법인·사무소명)를 입력해 주세요." : "광고주(사무소명 또는 성명)를 입력해 주세요." }, { status: 400 });
     if (!isValidEmail(email)) return NextResponse.json({ error: "계약서를 받을 이메일 주소를 확인해 주세요." }, { status: 400 });
 
     try {

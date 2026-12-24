@@ -91,7 +91,7 @@ export async function POST(request: Request) {
         }
 
         // 운영자 알림 (수동 처리 안내) — best-effort
-        notify(pack, user?.email || "", lawyer?.name || "", amount).catch((e) =>
+        notify(pack, user?.email || contract?.party.email || "", lawyer?.name || contract?.party.name || "", amount, !!contract?.product.site).catch((e) =>
             console.error("[Payments] notify error:", e),
         );
 
@@ -111,6 +111,8 @@ async function notify(
     email: string,
     lawyerName: string,
     amount: number,
+    /** 홈페이지 제작 계약(콘텐츠 횟수 상품이 아님) */
+    isSite: boolean,
 ) {
     if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) return;
     const transporter = nodemailer.createTransport({
@@ -122,11 +124,11 @@ async function notify(
         to: "ceo@lawnald.com",
         subject: `[단건결제] ${pack.name} (${Number(amount).toLocaleString()}원)`,
         html: `<div style="font-family:sans-serif">
-            <h2 style="color:#3563AE">일회성 결제가 접수되었습니다 — 수동 처리 필요</h2>
-            <p><strong>상품:</strong> ${pack.name} (콘텐츠 ${pack.credits}회)</p>
+            <h2 style="color:#3563AE">${isSite ? "홈페이지 제작 계약 결제가 접수되었습니다" : "일회성 결제가 접수되었습니다 — 수동 처리 필요"}</h2>
+            <p><strong>상품:</strong> ${pack.name}${isSite ? "" : ` (콘텐츠 ${pack.credits}회)`}</p>
             <p><strong>금액:</strong> ${Number(amount).toLocaleString()}원</p>
             <p><strong>구매자:</strong> ${lawyerName || "(이름없음)"} / ${email}</p>
-            <p style="color:#666;font-size:12px">결제 기록만 저장됨(자동 크레딧 반영 없음). 계정에 ${pack.credits}회를 수동으로 추가해 주세요.</p>
+            <p style="color:#666;font-size:12px">${isSite ? "계약서 PDF 는 계약자 이메일로 따로 보냅니다(이 주소에는 숨은참조)." : `결제 기록만 저장됨(자동 크레딧 반영 없음). 계정에 ${pack.credits}회를 수동으로 추가해 주세요.`}</p>
         </div>`,
     });
 }

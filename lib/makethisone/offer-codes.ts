@@ -4,6 +4,7 @@
 const OFFER_CODES: Record<string, string> = {
     "junil-q7m4x2": "junil",
     "parkyunhee-l6s2f9": "parkyunhee",
+    "axis-k7w3n9pd": "axis-medical",
 };
 
 export function offerIdByCode(code: string | null | undefined): string | null {

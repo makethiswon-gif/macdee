@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { loadTossPayments } from "@tosspayments/payment-sdk";
 import { Check, Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { buildContract, isValidEmail, resolveProduct, won } from "@/lib/makethisone/contract";
+import { buildContract, contractTitle, isValidEmail, resolveProduct, won } from "@/lib/makethisone/contract";
 import type { ClientOffer, offerPrices } from "@/lib/makethisone/offers";
 
 type Prices = ReturnType<typeof offerPrices>;
@@ -16,9 +16,10 @@ const C = { accent: "#004AAD", accentSub: "#00377F", ink: "#071526", gray: "#485
 
 export default function OfferPay({ code, offer, prices }: { code: string; offer: ClientOffer; prices: Prices }) {
     const search = useSearchParams();
-    // 한 번에 결제 상품이 없는 조건은 매월 결제 하나뿐이므로 처음부터 고른 상태로 둔다
-    const single = !prices.lump;
-    const [mode, setMode] = useState<Mode | null>(single ? "monthly" : null);
+    // 결제 방식이 하나뿐인 조건은 처음부터 고른 상태로 둔다
+    const single = !prices.lump || !prices.monthly;
+    const [mode, setMode] = useState<Mode | null>(single ? (prices.monthly ? "monthly" : "lump") : null);
+    const { site } = offer;
     const [name, setName] = useState(offer.client);
     const [email, setEmail] = useState("");
     const [phone, setPhone] = useState("");
@@ -41,7 +42,7 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
     }, [search]);
 
     const kind = mode === "monthly" ? "plan" : "pack";
-    const productId = mode === "monthly" ? prices.monthly.id : prices.lump?.id || "";
+    const productId = mode === "monthly" ? prices.monthly?.id || "" : prices.lump?.id || "";
     const product = mode ? resolveProduct(kind, productId) : null;
     const party = { name: name.trim(), email: email.trim(), ...(phone.trim() ? { phone: phone.trim() } : {}) };
     const paper = useMemo(() => (product ? buildContract({ product, party, agreedAt: new Date() }) : null),
@@ -49,8 +50,8 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
         [mode, party.name, party.email, party.phone]);
     const emailOk = isValidEmail(email);
     const ready = !!mode && name.trim().length >= 2 && emailOk && agreed;
-    const payAmount = mode === "monthly" ? prices.monthly.price : mode === "lump" && prices.lump ? prices.lump.price : 0;
-    const count = prices.monthly.count;
+    const payAmount = (mode === "monthly" ? prices.monthly?.price : mode === "lump" ? prices.lump?.price : 0) || 0;
+    const count = prices.monthly?.count;
 
     const body = () => JSON.stringify({ kind, productId, name, email, phone, offerCode: code });
 
@@ -67,7 +68,7 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
             const url = URL.createObjectURL(await res.blob());
             const a = document.createElement("a");
             a.href = url;
-            a.download = `광고업무대행계약서_${offer.client}_미리보기.pdf`;
+            a.download = `${product ? contractTitle(product) : "계약서"}_${offer.client}_미리보기.pdf`;
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -106,7 +107,7 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
             if (err?.code === "USER_CANCEL") toast.info("결제를 취소했습니다.");
             else toast.error(`결제 오류: ${err?.message || "알 수 없는 오류"}`);
         };
-        if (mode === "monthly") {
+        if (mode === "monthly" && prices.monthly) {
             const customerKey = `mto_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
             toss.requestBillingAuth("카드", {
                 customerKey,
@@ -118,7 +119,7 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
             toss.requestPayment("카드", {
                 amount: prices.lump.price,
                 orderId,
-                orderName: `메이크디스원 ${offer.client} ${offer.months}개월`,
+                orderName: site ? `${offer.client} ${offer.headline}` : `메이크디스원 ${offer.client} ${offer.months}개월`,
                 customerName: name.trim(),
                 customerEmail: email.trim(),
                 successUrl: `${origin}/pay/${code}/done?mode=lump&contract=${contractId}`,
@@ -127,20 +128,19 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
         }
     };
 
-    const monthlySupply = offer.monthlySupply;
-    const supplyMan = Math.round(monthlySupply / 10000);
+    const supplyMan = Math.round((offer.monthlySupply || prices.lump?.supply || 0) / 10000);
 
     return (
         <main className="min-h-screen" style={{ background: C.surface, color: C.ink }}>
             {/* 머리 */}
             <header style={{ background: C.accent }} className="text-white">
                 <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-10 pb-16 sm:pt-14 sm:pb-20">
-                    <p className="text-xs sm:text-sm font-bold tracking-[0.2em] text-[#D4E3F8]">MAKETHIS1 · 전용 결제</p>
+                    <p className="text-xs sm:text-sm font-bold tracking-[0.2em] text-[#D4E3F8]">MAKETHIS1 · {site ? "계약·결제" : "전용 결제"}</p>
                     <h1 className="mt-4 text-3xl sm:text-5xl font-extrabold tracking-tight">{offer.client}</h1>
                     <p className="mt-3 text-base sm:text-lg text-[#E1EBFA]">{offer.headline}</p>
                     <div className="mt-8 flex items-end gap-2">
                         <span className="text-5xl sm:text-7xl font-extrabold tracking-tight leading-none">{supplyMan}</span>
-                        <span className="text-xl sm:text-2xl font-bold mb-1">만원 / 월</span>
+                        <span className="text-xl sm:text-2xl font-bold mb-1">{prices.monthly ? "만원 / 월" : "만원"}</span>
                     </div>
                     <p className="mt-3 text-sm text-[#E1EBFA]">{offer.note || "부가세 별도"}</p>
                 </div>
@@ -150,7 +150,7 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
                 {/* 1. 결제 방식 */}
                 <Card step="1" title={single ? "결제 방식" : "결제 방식 고르기"}>
                     <div className={`grid grid-cols-1 gap-3 ${single ? "" : "sm:grid-cols-2"}`}>
-                        <Choice
+                        {prices.monthly && <Choice
                             active={mode === "monthly"}
                             onClick={() => { setMode("monthly"); setAgreed(false); }}
                             title="매월 결제"
@@ -160,29 +160,40 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
                                 count ? `${count}회 결제 뒤 자동 결제 끝` : "해지할 때까지 1개월 단위로 자동 연장(다음 결제일 7일 전까지 해지 통보)",
                                 `공급가 월 ${won(prices.monthly.supply)} + 부가세 ${won(prices.monthly.vat)}`,
                             ]}
-                        />
+                        />}
                         {prices.lump && <Choice
                             active={mode === "lump"}
                             onClick={() => { setMode("lump"); setAgreed(false); }}
-                            title={`${offer.months}개월 한 번에`}
+                            title={site ? "제작비 한 번에 결제" : `${offer.months}개월 한 번에`}
                             price={won(prices.lump.price)}
                             lines={[
-                                `${offer.months}개월분을 오늘 한 번에 결제`,
+                                site ? "홈페이지 제작비 전액을 오늘 한 번에 결제" : `${offer.months}개월분을 오늘 한 번에 결제`,
                                 "자동 결제 없음",
                                 `공급가 ${won(prices.lump.supply)} + 부가세 ${won(prices.lump.vat)}`,
                             ]}
                         />}
                     </div>
-                    {prices.lump && <p className="mt-3 text-xs" style={{ color: C.gray }}>두 방식 모두 {offer.months}개월 합계 금액은 같습니다(부가세 포함 {won(prices.lump.price)}).</p>}
+                    {site && <p className="mt-3 text-xs leading-relaxed" style={{ color: C.gray }}>이번 결제는 홈페이지 제작비입니다. 공개 뒤의 유지보수비와 호스팅 비용은 들어 있지 않으며, 그 조건은 아래 계약서 제5조에 있습니다.</p>}
+                    {prices.monthly && prices.lump && <p className="mt-3 text-xs" style={{ color: C.gray }}>두 방식 모두 {offer.months}개월 합계 금액은 같습니다(부가세 포함 {won(prices.lump.price)}).</p>}
                 </Card>
 
                 {/* 포함 업무 */}
-                <Card title="포함 업무">
+                <Card title={site ? "제작 범위" : "포함 업무"}>
+                    {site && (
+                        <dl className="mb-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {[["홈페이지 주소", site.domain], ["공개 목표일", site.openTarget]].map(([k, v]) => (
+                                <div key={k} className="rounded-xl px-4 py-3" style={{ background: C.surface }}>
+                                    <dt className="text-xs" style={{ color: C.gray }}>{k}</dt>
+                                    <dd className="mt-0.5 font-bold">{v}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    )}
                     <ul className="space-y-2.5">
                         {offer.items.map((it) => (
                             <li key={it} className="flex gap-2.5 text-sm leading-relaxed">
                                 <Check size={16} className="mt-0.5 flex-shrink-0" style={{ color: C.accent }} />
-                                <span>{it}</span>
+                                <span>{site ? forClient(it) : it}</span>
                             </li>
                         ))}
                     </ul>
@@ -191,7 +202,7 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
                 {/* 2. 계약자 정보 */}
                 <Card step="2" title="계약자 정보">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Field label="광고주(사무소명)" required className="sm:col-span-2">
+                        <Field label={site ? "발주자(법인·사무소명)" : "광고주(사무소명)"} required className="sm:col-span-2">
                             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className={inputCls} />
                         </Field>
                         <Field label="계약서를 받을 이메일" required>
@@ -246,7 +257,7 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
                             : mode ? `계약하고 ${won(payAmount)} 결제하기` : "결제 방식을 먼저 골라 주세요"}
                     </button>
                     <p className="mt-3 text-center text-xs leading-relaxed" style={{ color: C.gray }}>
-                        {mode === "monthly"
+                        {mode === "monthly" && prices.monthly
                             ? `카드를 등록하면 오늘 ${won(prices.monthly.price)}이 결제되고, 다음 달부터 같은 날 자동 결제됩니다${count ? `(총 ${count}회)` : "(해지할 때까지)"}.`
                             : mode === "lump" && prices.lump ? `${won(prices.lump.price)}이 한 번 결제되고 자동 결제는 없습니다.` : "토스페이먼츠 카드 결제"}
                     </p>
@@ -261,6 +272,9 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
 }
 
 const inputCls = "w-full rounded-xl border border-[#C9D5E6] bg-white px-3.5 py-3 text-[15px] text-[#071526] placeholder:text-[#90A7C6] focus:outline-none focus:border-[#004AAD]";
+
+/** 계약서 문구의 “갑”·“을”을 결제 화면에서는 이름으로 풀어 쓴다 */
+const forClient = (s: string) => s.replace(/“갑”/g, "의뢰인").replace(/“을”/g, "메이크디스원");
 
 function Card({ step, title, children }: { step?: string; title: string; children: React.ReactNode }) {
     return (

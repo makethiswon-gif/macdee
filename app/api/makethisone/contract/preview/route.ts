@@ -1,5 +1,5 @@
 import { getClientIp, rateLimitOk, tooManyRequests } from "@/lib/ratelimit";
-import { isValidEmail, kstDate, resolveProduct } from "@/lib/makethisone/contract";
+import { contractTitle, isValidEmail, kstDate, resolveProduct } from "@/lib/makethisone/contract";
 import { renderContractPdf } from "@/lib/makethisone/contract-server";
 import { offerIdByCode } from "@/lib/makethisone/offer-codes";
 
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
             party: { name, email, ...(phone ? { phone } : {}) },
             agreedAt: now.toISOString(), ip, userAgent: "",
         }, { preview: true });
-        const filename = `광고업무대행계약서_미리보기_${kstDate(now).replace(/\s/g, "")}.pdf`;
+        const filename = `${contractTitle(product)}_미리보기_${kstDate(now).replace(/\s/g, "")}.pdf`;
         return new Response(Buffer.from(pdf), {
             headers: {
                 "Content-Type": "application/pdf",

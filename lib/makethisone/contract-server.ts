@@ -10,7 +10,7 @@ import nodemailer from "nodemailer";
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { createServiceClient } from "@/lib/supabase/server";
-import { buildContract, kstDate, won, type ContractParty, type ContractProduct } from "@/lib/makethisone/contract";
+import { buildContract, contractTitle, kstDate, won, type ContractParty, type ContractProduct } from "@/lib/makethisone/contract";
 
 const BUCKET = "makethisone-contracts";
 const DIR = process.env.NODE_ENV === "production" ? "" : "dev/";
@@ -160,8 +160,8 @@ export async function renderContractPdf(rec: ContractRecord, opts: { preview?: b
         }
         y -= 8;
     };
-    table("광고주(갑)", paper.gap);
-    table("광고회사(을)", paper.eul);
+    table(paper.gapLabel, paper.gap);
+    table(paper.eulLabel, paper.eul);
     table("결제 내역", paper.payment);
 
     need(30);
@@ -176,18 +176,19 @@ async function sendContractMail(rec: ContractRecord, pdf: Uint8Array) {
     if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) throw new Error("메일 발송 설정(EMAIL_USER/EMAIL_PASS)이 없습니다.");
     const transporter = nodemailer.createTransport({ service: "gmail", auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS } });
     const amount = rec.payment ? won(rec.payment.amount) : won(rec.product.price);
+    const title = contractTitle(rec.product);
     await transporter.sendMail({
         from: `"메이크디스원" <${process.env.EMAIL_USER}>`,
         to: rec.party.email,
         bcc: OWNER_EMAIL,
-        subject: `[메이크디스원] 광고업무대행계약서 — ${rec.product.name}`,
+        subject: `[메이크디스원] ${title} — ${rec.product.name}`,
         html: `<div style="font-family:sans-serif;line-height:1.7;color:#222">
-            <p>${escapeHtml(rec.party.name)} 님, 메이크디스원과 광고업무대행 계약을 맺어 주셔서 감사합니다.</p>
+            <p>${escapeHtml(rec.party.name)} 님, 메이크디스원과 ${rec.product.site ? "홈페이지 제작" : "광고업무대행"} 계약을 맺어 주셔서 감사합니다.</p>
             <p>동의하신 계약서를 PDF로 첨부해 드립니다. 보관해 두세요.</p>
             <p style="color:#555;font-size:13px">상품: ${escapeHtml(rec.product.name)}<br/>결제 금액: ${amount}${rec.product.vat ? " (부가세 포함)" : ""}<br/>계약 체결일: ${kstDate(new Date(rec.agreedAt))}</p>
             <p style="color:#888;font-size:12px">메이크디스원 · 대표자 김정환 · 사업자등록번호 431-11-01233</p>
         </div>`,
-        attachments: [{ filename: `광고업무대행계약서_${rec.party.name.replace(/[\\/:*?"<>|]/g, "")}_${kstDate(new Date(rec.agreedAt)).replace(/\s/g, "")}.pdf`, content: Buffer.from(pdf), contentType: "application/pdf" }],
+        attachments: [{ filename: `${title}_${rec.party.name.replace(/[\\/:*?"<>|]/g, "")}_${kstDate(new Date(rec.agreedAt)).replace(/\s/g, "")}.pdf`, content: Buffer.from(pdf), contentType: "application/pdf" }],
     });
 }
 
