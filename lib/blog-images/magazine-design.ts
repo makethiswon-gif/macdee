@@ -32,12 +32,35 @@ export function magazineFonts() {
         ["noto-sans-kr-korean-900-normal.woff2", "MagazineSans"],
         ["noto-sans-kr-korean-700-normal.woff2", "MagazineLabel"],
         ["noto-sans-kr-korean-400-normal.woff2", "MagazineBody"],
+        // 위 한글 글꼴에 없는 기호(○ ※ → 「」 ％ 등)만 담은 보조 글꼴 — 없으면 네모(☒)로 찍힌다(2026-12-23). scripts/build-symbol-fonts.py 로 만든다.
+        ["noto-sans-kr-korean-symbols-400-normal.woff2", "MagazineSymbols400"],
+        ["noto-sans-kr-korean-symbols-700-normal.woff2", "MagazineSymbols700"],
+        ["noto-sans-kr-korean-symbols-900-normal.woff2", "MagazineSymbols900"],
     ]) if (!GlobalFonts.register(readFileSync(join(process.cwd(), "public", "fonts", file)), family)) throw new Error("매거진 한글 서체를 불러오지 못했습니다.");
     ready = true;
 }
+const FACE_FONTS: Record<MagazineFace, [string, string]> = {
+    display: ["MagazineDisplay", "MagazineSymbols400"], serif: ["MagazineSerif", "MagazineSymbols700"],
+    sans: ["MagazineSans", "MagazineSymbols900"], label: ["MagazineLabel", "MagazineSymbols700"], body: ["MagazineBody", "MagazineSymbols400"],
+};
 export function setType(c: SKRSContext2D, size: number, face: MagazineFace) {
-    c.font = `${size}px "${face === "display" ? "MagazineDisplay" : face === "serif" ? "MagazineSerif" : face === "sans" ? "MagazineSans" : face === "label" ? "MagazineLabel" : "MagazineBody"}"`;
+    const [family, symbols] = FACE_FONTS[face];
+    c.font = `${size}px "${family}", "${symbols}"`;
     c.textBaseline = "top";
+}
+/** 한 줄보다 긴 낱말 나누기 — 가운뎃점·빗금 뒤에서 먼저 끊고('경위·비용·재산· / 소득으로'), 그래도 길면 글자 단위로 끊는다. */
+function breakWord(c: SKRSContext2D, word: string, w: number): string[] {
+    const lines: string[] = [];
+    let line = "";
+    for (const part of word.match(/[^·ㆍ/]*[·ㆍ/]+|[^·ㆍ/]+/g) || [word]) {
+        if (c.measureText(line + part).width <= w) { line += part; continue; }
+        if (line) lines.push(line);
+        const pieces = c.measureText(part).width > w ? wrapText(c, part, w) : [part];
+        lines.push(...pieces.slice(0, -1));
+        line = pieces.at(-1) || "";
+    }
+    if (line) lines.push(line);
+    return lines;
 }
 export function magazineLines(c: SKRSContext2D, s: string, w: number, balance = true): string[] {
     const wrap = (width: number) => s.split("\n").flatMap((paragraph) => {
@@ -48,7 +71,7 @@ export function magazineLines(c: SKRSContext2D, s: string, w: number, balance = 
             if (c.measureText(candidate).width <= width) { line = candidate; continue; }
             if (line) lines.push(line);
             // Only break an individual word when it cannot fit on an empty line.
-            const pieces = c.measureText(word).width > width ? wrapText(c, word, width) : [word];
+            const pieces = c.measureText(word).width > width ? breakWord(c, word, width) : [word];
             lines.push(...pieces.slice(0, -1));
             line = pieces.at(-1) || "";
         }

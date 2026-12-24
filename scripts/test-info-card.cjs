@@ -165,5 +165,21 @@ item: 민사소송 | 불송치·약식명령으로 재판이 열리지 않을 �
     const six = await renderEditorialThree({ plan: long, card: { ...long.cards[1], deck: "아래 메모 한 줄", infographic: { kind: "checklist", heading: "남편 사망 뒤\n사실혼 배우자의 몫", items: [...items5, { label: "장례비", note: "실제로 낸 사람이 상속인에게 정산을 구할 수 있음" }] } }, profile: calla });
     assert.equal(six.layoutChecks.passed, true, `체크 6개(명조): ${six.layoutChecks.issues.join(" ")}`);
     if (OUT) for (const [n, card] of [["five", five], ["six", six]]) fs.writeFileSync(path.join(OUT, `info-checklist-${n}.png`), Buffer.from(card.imageDataUrl.split(",")[1], "base64"));
+    // 2026-12-23 실제로 깨진 두 표: ○ 가 네모로 찍힘 / 가운뎃점으로 이은 말이 '소 / 득'으로 끊김
+    const { createCanvas } = require("@napi-rs/canvas");
+    const { setType, magazineLines } = require("../lib/blog-images/magazine-design.ts");
+    const glyph = (face, ch) => { const cv = createCanvas(80, 80), x = cv.getContext("2d"); setType(x, 50, face); x.fillText(ch, 10, 10); return Buffer.from(x.getImageData(0, 0, 80, 80).data).toString("base64"); };
+    for (const face of ["serif", "display", "sans", "label", "body"]) for (const ch of "○●→※「」％℃①【】") assert.ok(![glyph(face, "\uE123"), glyph(face, " ")].includes(glyph(face, ch)), `${face} 글꼴에 '${ch}' 가 없다`);
+    const ruler = createCanvas(10, 10).getContext("2d"); setType(ruler, 30, "label");
+    const joined = magazineLines(ruler, "양육 경위·비용·재산·소득으로 조정", 300);
+    assert.equal(joined.join("").replace(/\s/g, ""), "양육경위·비용·재산·소득으로조정", "글자가 빠지지 않는다");
+    assert.ok(joined.every((l) => ruler.measureText(l).width <= 300) && joined.some((l) => l.startsWith("소득으로")), `낱말 중간에서 끊지 않는다: ${joined.join(" / ")}`);
+    const real = { sign: { heading: "전문과목과 진료과목\n간판 표시의 차이", leftLabel: "이름에 넣은 피부과", rightLabel: "진료과목 피부과", rows: [{ aspect: "표시 예", a: "○○피부과의원", b: "○○의원 진료과목 피부과" }, { aspect: "어겼을 때", a: "500만원 이하의 벌금", b: "100만원 이하의 과태료" }] },
+        support: { heading: "지난 생활비 청구 범위\n배우자 몫과 자녀 몫", leftLabel: "배우자 부양료", rightLabel: "자녀 양육비", rows: [{ aspect: "함께 보는 사정", a: "특별한 사정이 있으면 요구 전도 인정", b: "양육 경위·비용·재산·소득으로 조정" }, { aspect: "금액 기준", a: "공표된 산정표 없음", b: "양육비산정기준표" }] } };
+    for (const [name, infographic] of Object.entries(real)) {
+        const card = await renderEditorialThree({ plan: long, card: { ...long.cards[1], infographic: { kind: "compare", ...infographic } }, profile: name === "sign" ? profile : calla });
+        assert.equal(card.layoutChecks.passed, true, `${name}: ${card.layoutChecks.issues.join(" ")}`);
+        if (OUT) fs.writeFileSync(path.join(OUT, `info-real-${name}.png`), Buffer.from(card.imageDataUrl.split(",")[1], "base64"));
+    }
     console.log("test-info-card: 모두 통과");
 })().catch((e) => { console.error(e); process.exit(1); });
