@@ -70,7 +70,8 @@ async function search(q, tick) {
 const info = async (id) => { const r = JSON.parse(await web(`https://m.blog.naver.com/api/blogs/${id}`, `https://m.blog.naver.com/${id}`)).result; return { name: r.blogName, today: r.dayVisitorCount ?? null, total: r.totalVisitorCount ?? null, neighbors: r.subscriberCount ?? null, topic: r.blogDirectoryName || "", influencer: !!r.isNaverMateBlog }; };
 const postPage = async (id, page, n = 30) => JSON.parse(await web(`https://m.blog.naver.com/api/blogs/${id}/post-list?categoryNo=0&itemCount=${n}&page=${page}`, `https://m.blog.naver.com/${id}`)).result.items.map((p) => ({ no: String(p.logNo), title: dec(p.titleWithInspectMessage || ""), date: new Date(p.addDate).toISOString(), cat: dec(p.categoryName || ""), likes: p.sympathyCnt ?? 0, comments: p.commentCnt ?? 0, photos: (p.thumbnailList || []).length }));
 const visitors = async (id) => { const t = await web(`https://blog.naver.com/NVisitorgp4Ajax.nhn?blogId=${id}`).catch(() => ""); return [...t.matchAll(/id="(\d{8})"\s+cnt="(\d+)"/g)].map((m) => ({ d: `${m[1].slice(0, 4)}-${m[1].slice(4, 6)}-${m[1].slice(6)}`, n: +m[2] })); };
-const tagsOf = async (id, nos) => { const out = {}; const t = await web(`https://blog.naver.com/BlogTagListInfo.naver?blogId=${id}&logNoList=${nos.join(",")}&logType=mylog`, `https://blog.naver.com/${id}`); for (const m of t.matchAll(/"logno":"(\d+)",\s*"tagName":"([^"]*)"/g)) out[m[1]] = decodeURIComponent(m[2]).split(",").filter(Boolean); return out; };
+/** 글 하나의 태그. 여러 글을 한꺼번에 물으면 빈 목록이 온다(2026-12-25 확인). */
+const tagsOf = async (id, no) => { const t = await web(`https://blog.naver.com/BlogTagListInfo.naver?blogId=${id}&logNoList=${no}&logType=mylog`, `https://blog.naver.com/${id}`), m = t.match(/"tagName"\s*:\s*"([^"]*)"/); if (!/"taglist"/.test(t)) throw new Error("태그 응답 형식이 다릅니다"); return m ? decodeURIComponent(m[1].replace(/\+/g, " ")).split(",").map((x) => x.trim()).filter(Boolean) : []; };
 /** 네이버 개발자 검색 API(총 문서 수·쇼핑 상품 수). 키가 있을 때만. */
 const OPEN = env.OPENAPI_CLIENT_ID && env.OPENAPI_CLIENT_SECRET;
 const openTotal = async (kind, q) => { const r = await fetch(`https://openapi.naver.com/v1/search/${kind}.json?display=1&query=${encodeURIComponent(q)}`, { headers: { "X-Naver-Client-Id": env.OPENAPI_CLIENT_ID, "X-Naver-Client-Secret": env.OPENAPI_CLIENT_SECRET }, signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error("네이버 개발자 API 응답 " + r.status); return (await r.json()).total ?? null; };
@@ -126,9 +127,7 @@ async function refresh(id) {
     let posts = [];
     for (let page = 1; page <= 3; page++) { const got = await postPage(id, page); posts.push(...got); await sleep(1500); if (got.length < 30 || ago(got.at(-1).date) > 45 * DAY) break; }
     posts = posts.filter((p) => ago(p.date) < 45 * DAY || posts.indexOf(p) < 15);
-    const need = posts.filter((p) => !old.posts.find((o) => o.no === p.no)?.tags).map((p) => p.no);
-    const tags = need.length ? await tagsOf(id, need).catch(() => ({})) : {};
-    const merged = posts.map((p) => { const o = old.posts.find((x) => x.no === p.no); const moved = o && o.title !== p.title; return { ...o, ...p, tags: tags[p.no] || o?.tags || [], ...(moved ? { titleChangedAt: now(), oldTitle: o.title, checkedAt: null } : {}) }; });
+    const merged = posts.map((p) => { const o = old.posts.find((x) => x.no === p.no); const moved = o && o.title !== p.title; return { ...o, ...p, tags: o?.tags || [], ...(moved ? { titleChangedAt: now(), oldTitle: o.title, checkedAt: null, tagged: false } : {}) }; });
     const b = { ...old, id, ...i, posts: merged, visitors: await visitors(id), totals: { ...old.totals, ...(i.total != null ? { [kst()]: i.total } : {}) }, updatedAt: now() };
     finish(b); S.blogs[id] = b; log("새로 읽음", id, "글", merged.length, "Lv", b.level);
 }
@@ -144,6 +143,7 @@ async function check(id, p, tick) {
     log("노출", id, st, limited ? "(제한 검색어)" : "", p.title);
 }
 const due = (p) => (p.force ? 0 : !p.checkedAt ? 1 : ago(p.checkedAt) > (p.st === "good" ? 7 : 1) * DAY ? 2 : 9);
+const untagged = () => { for (const b of managed) { const p = (S.blogs[b.id]?.posts || []).find((x) => !x.tagged); if (p) return { id: b.id, p }; } return null; };
 function todo() { return managed.flatMap((b) => (S.blogs[b.id]?.posts || []).filter((p) => ago(p.date) < 31 * DAY && due(p) < 9).map((p) => ({ id: b.id, p }))).sort((x, y) => due(x.p) - due(y.p) || y.p.date.localeCompare(x.p.date)); }
 
 // ── 사이트가 맡긴 일 ──
@@ -240,7 +240,9 @@ for (;;) {
         const ready = Date.now() > S.blockedUntil && Date.now() > S.lastSearch + 27e3 && (S.day !== kst() || S.used < LIMIT);
         if (Date.now() - lastHot > 30 * 60e3) { lastHot = Date.now(); await hot(); }
         else if (stale) { doing = `${stale.id} 글 목록 읽는 중`; await refresh(stale.id).catch((e) => { S.blogs[stale.id] = { id: stale.id, posts: [], totals: {}, visitors: [], ...S.blogs[stale.id], updatedAt: now(), error: e.message }; log("읽기 실패", stale.id, e.message); }); await publish(true); }
-        else if (ready) { const t = todo()[0]; if (t) { doing = `노출 확인: ${t.p.title.slice(0, 30)}`; delete t.p.force; await check(t.id, t.p); await publish(); } else { doing = "쉬는 중"; if (once) break; } }
+        else if (ready && todo().length) { const t = todo()[0]; { doing = `노출 확인: ${t.p.title.slice(0, 30)}`; delete t.p.force; await check(t.id, t.p); await publish(); } }
+        else if (untagged()) { const t = untagged(); await sleep(2000); t.p.tagged = true; await tagsOf(t.id, t.p.no).then((v) => { t.p.tags = v; finish(S.blogs[t.id]); }).catch((e) => log("태그 실패", t.p.no, e.message)); await publish(); }
+        else if (!todo().length) { doing = "쉬는 중"; if (once) break; }
         if (Date.now() - lastPublish > 5 * 60e3) await publish(true);
     } catch (e) { if (!(e instanceof Blocked)) log("오류", e.message); await sleep(3000); if (e instanceof Blocked) await publish(true); }
     await sleep(1500);
