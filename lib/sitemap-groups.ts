@@ -78,7 +78,9 @@ export const sitemapGroupUrl = (name: string) => `${SITE_BASE}/sitemaps/${name}.
 export function sitemapIndexXml(groups: Map<string, SitemapGroup>): string {
     const names = [...groups.keys()].sort((a, b) => (a === "pages" ? -1 : b === "pages" ? 1 : a.localeCompare(b)));
     const items = names.map((name) => {
-        const date = validDate(latestDate([...groups.get(name)!.values()]));
+        // The pages group also contains static routes with no lastmod.
+        // A blog timestamp cannot represent changes to that entire sitemap.
+        const date = name === "pages" ? undefined : validDate(latestDate([...groups.get(name)!.values()]));
         return `  <sitemap><loc>${escapeXml(sitemapGroupUrl(name))}</loc>${date ? `<lastmod>${date}</lastmod>` : ""}</sitemap>`;
     }).join("\n");
     return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items}\n</sitemapindex>`;

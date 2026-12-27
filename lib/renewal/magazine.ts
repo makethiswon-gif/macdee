@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
+import { directory, topicHref, type TopicSlug } from "@/data/renewal/directory";
 import { path, SITE_BASE } from "@/data/renewal/site";
 import { cleanExcerpt, displayAuthor } from "@/lib/renewal/magazine-display";
 import { queryDeadline, readPublished } from "@/lib/renewal/magazine-read";
@@ -69,16 +70,40 @@ export function insightJsonLd(value: unknown): string {
 }
 
 type Topic = { slug: string; label: string; terms: RegExp };
+// Match specific work by title and tags. A broad word in an excerpt alone
+// is not enough to recommend an article or a professional service.
+const serviceTerms: Record<TopicSlug, RegExp> = {
+    "lawyer-ads": /변호사\s*광고|변호사\s*온라인\s*홍보|법률사무소\s*광고/gi,
+    "law-firm-ads": /법무법인\s*광고|로펌\s*광고|지점별\s*예산|분야별\s*광고/gi,
+    cost: /마케팅\s*(비용|가격|견적|예산)|광고\s*대행료|마케팅\s*대행료|광고비\s*책정/gi,
+    agency: /(마케팅|광고)\s*(업체|회사|대행사)|대행사\s*(비교|선정)/gi,
+    opening: /개업\s*변호사|변호사\s*개업|법률사무소\s*개업|신규\s*로펌/gi,
+    brand: /퍼스널\s*브랜딩|변호사\s*(프로필|브랜딩)|로펌\s*브랜딩/gi,
+    handover: /대행사\s*(변경|교체|이전)|계정\s*이관|마케팅\s*인수인계/gi,
+    place: /플레이스|지도\s*검색|구글\s*지도|지역\s*검색/gi,
+    "naver-ads": /네이버\s*(검색\s*)?광고|파워링크|네이버\s*키워드/gi,
+    "google-ads": /구글\s*(검색\s*)?(광고|애즈)|Google\s*Ads/gi,
+    "lawfirm-seo": /\bSEO\b|검색\s*최적화|검색\s*노출|검색\s*순위|상위\s*노출|제로클릭/gi,
+    geo: /\bGEO\b|\bAEO\b|AI\s*(검색|답변|추천)|AI가\s*(추천|인용)|생성형\s*검색|답변\s*엔진/gi,
+    "lawfirm-blog": /블로그|포스팅|법률\s*글|콘텐츠\s*마케팅/gi,
+    "blog-recovery": /(유입|방문자|조회수|트래픽|노출)\s*(이\s*|가\s*)?(줄|감소|하락|급감|떨어)|검색\s*누락/gi,
+    "case-content": /(승소|성공)\s*사례|판례\s*(해설|콘텐츠)|법률\s*(칼럼|콘텐츠|기고)/gi,
+    youtube: /유튜브|쇼츠|법률\s*영상|영상\s*마케팅/gi,
+    social: /인스타그램|[스쓰]레드|릴스|SNS\s*(광고|운영|마케팅)/gi,
+    "lawfirm-website": /홈페이지|웹사이트|로펌\s*사이트|변호사\s*사이트/gi,
+    landing: /랜딩\s*페이지|사건별\s*페이지|업무\s*분야\s*페이지/gi,
+    conversion: /전환율|상담\s*전환|수임\s*분석|상담\s*경로|광고\s*성과|상담\s*비용\s*분석|CPA/gi,
+    intake: /상담\s*(예약|폼|신청|전화)|응대\s*속도|인테이크|부재중\s*전화/gi,
+    professional: /전문직\s*(마케팅|광고|홍보|브랜딩)/gi,
+    tax: /(세무사|세무법인)\s*(마케팅|광고|블로그|홍보)/gi,
+    labor: /(노무사|노무법인)\s*(마케팅|광고|블로그|홍보)/gi,
+    patent: /(변리사|특허사무소|특허법인)\s*(마케팅|광고|블로그|홍보)/gi,
+    accounting: /(회계사|회계법인)\s*(마케팅|광고|블로그|홍보)/gi,
+    scrivener: /법무사\s*(마케팅|광고|블로그|홍보)/gi,
+};
 const TOPICS: Topic[] = [
-    { slug: "lawfirm-marketing/lawyer-ads", label: "변호사 광고", terms: /변호사\s*광고|개업\s*변호사|변호사\s*브랜딩/gi },
-    { slug: "lawfirm-marketing/law-firm-ads", label: "법무법인 광고", terms: /법무법인\s*광고|로펌\s*광고|지점별\s*예산/gi },
     { slug: "lawfirm-marketing", label: "법무법인 통합 마케팅", terms: /법무법인\s*마케팅|로펌\s*마케팅|변호사\s*마케팅|법률\s*마케팅|브랜딩|마케팅\s*전략/gi },
-    { slug: "naver-ads", label: "변호사 네이버·구글 광고 운영", terms: /네이버\s*광고|구글\s*광고|키워드\s*광고|검색\s*광고|파워링크|광고비|퍼포먼스|ROAS|CPC/gi },
-    { slug: "lawfirm-seo", label: "로펌 SEO · 검색 최적화", terms: /\bSEO\b|검색\s*최적화|검색\s*노출|검색\s*순위|상위\s*노출|제로클릭/gi },
-    { slug: "geo", label: "로펌 GEO · AI 검색 대응", terms: /\bGEO\b|\bAEO\b|AI\s*검색|AI\s*답변|AI\s*추천|AI가\s*추천|AI가\s*인용|생성형\s*검색|답변\s*엔진/gi },
-    { slug: "lawfirm-blog", label: "변호사 블로그·콘텐츠 운영", terms: /블로그|콘텐츠|포스팅|법률\s*글|승소\s*사례/gi },
-    { slug: "lawfirm-website", label: "법무법인 홈페이지 제작·운영", terms: /홈페이지|랜딩\s*페이지|웹사이트|로펌\s*사이트|변호사\s*사이트/gi },
-    { slug: "conversion", label: "로펌 상담·수임 분석", terms: /전환율|상담\s*전환|상담\s*폼|응대\s*속도|인테이크|상담\s*전화|상담\s*경로|리드\s*관리|CPA/gi },
+    ...directory.map(item => ({slug: topicHref(item).slice(1), label: item.name, terms: serviceTerms[item.slug]})),
 ];
 
 function topicScore(item: Pick<InsightItem, "title" | "tags" | "excerpt">, topic: Topic) {
@@ -101,7 +126,7 @@ export async function getRelatedInsights(serviceSlug: string, limit = 3): Promis
             : [];
         const ranked = catalogue
             .map((item) => ({ item, score: topicScore(item, topic) }))
-            .filter(({ item, score }) => score > 0 && !featured.some(article => article.slug === item.slug))
+            .filter(({ item, score }) => score >= 3 && !featured.some(article => article.slug === item.slug))
             .sort((a, b) => b.score - a.score)
             .map(({ item }) => item);
         return [...featured, ...ranked].slice(0, limit);

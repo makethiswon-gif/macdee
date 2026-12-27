@@ -3,9 +3,10 @@ import { Container, Section, SectionHeader, Eyebrow, Button, ArrowLink } from ".
 import Reveal from "./Reveal";
 import RelatedInsights from "./RelatedInsights";
 import { COMPANY, PRIMARY_CTA, path, absUrl } from "@/data/renewal/site";
-import { getService, SERVICES_UPDATED_AT, type ServiceContent } from "@/data/renewal/services";
+import { SERVICES_UPDATED_AT, type ServiceContent } from "@/data/renewal/services";
 import { breadcrumbJsonLd, organizationId } from "@/lib/renewal/schema";
 
+import { directory, topicHref } from "@/data/renewal/directory";
 import { PracticeEvidence, PracticeNav, PracticeNote, PracticeRequest } from "./Practice";
 import { practiceNotes } from "@/data/renewal/practice-notes";
 
@@ -19,7 +20,7 @@ function allFaq(service: ServiceContent) {
 // 6개 페이지가 같은 뼈대를 쓰므로 여기를 고치면 전부 바뀐다.
 
 export default function ServicePage({ service }: { service: ServiceContent }) {
-    const related = service.related.map(getService).filter(Boolean) as ServiceContent[];
+    const related = service.related.map(slug => directory.find(topic => topic.slug === slug)!);
 
     return (
         <>
@@ -41,13 +42,13 @@ export default function ServicePage({ service }: { service: ServiceContent }) {
                                     </Link>
                                 </li>
                                 <li aria-hidden>/</li>
-                                <li style={{ color: "var(--mt-ink)" }}>{service.name}</li>
+                                <li style={{ color: "var(--mt-ink)" }}>{service.h1}</li>
                             </ol>
                         </nav>
                     </Reveal>
 
                     <Reveal index={1}>
-                        <Eyebrow>{service.name}</Eyebrow>
+                        <Eyebrow>{service.en}</Eyebrow>
                     </Reveal>
 
                     <Reveal index={2}>
@@ -211,7 +212,7 @@ export default function ServicePage({ service }: { service: ServiceContent }) {
                             <ul className="mt-6 flex flex-col gap-4">
                                 {related.map((r) => (
                                     <li key={r.slug}>
-                                        <ArrowLink href={path("/" + r.slug)}>
+                                        <ArrowLink href={path(topicHref(r))}>
                                             <span style={{ color: "var(--mt-bg)" }}>{r.name}</span>
                                         </ArrowLink>
                                     </li>
@@ -252,8 +253,8 @@ export function serviceJsonLd(service: ServiceContent, url: string) {
             {
                 "@type": "Service",
                 "@id": `${url}#service`,
-                name: service.name,
-                serviceType: service.name,
+                name: service.h1,
+                serviceType: service.h1,
                 description: service.definition,
                 url,
                 provider: { "@type": "Organization", "@id": organizationId(), name: COMPANY.brand, url: COMPANY.site },
@@ -271,7 +272,7 @@ export function serviceJsonLd(service: ServiceContent, url: string) {
             breadcrumbJsonLd([
                 { name: "홈", path: "/" },
                 { name: "마케팅 업무분야", path: "/lawfirm-marketing" },
-                { name: service.name, path: `/${service.slug}` },
+                { name: service.h1, path: `/${service.slug}` },
             ]),
         ],
     };

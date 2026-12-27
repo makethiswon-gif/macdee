@@ -9,16 +9,17 @@ import { renewalRobots } from "../flags";
 import RelatedInsights from "@/components/renewal/RelatedInsights";
 
 const URL = absUrl(HUB);
-const TITLE = "법무법인 마케팅과 전문직 마케팅 업무분야 | 메이크디스원";
-const DESC = "변호사 광고, 법무법인 광고, 블로그·홈페이지 제작과 검색광고, 전문직별 마케팅 업무를 찾아보세요. 대행 비용과 상담 분석 방식도 함께 확인할 수 있습니다.";
+const TITLE = "변호사·전문직 마케팅 업무분야 | 메이크디스원";
+const DESC = "변호사 광고와 법무법인 광고부터 세무사·노무사·변리사·회계사·법무사 마케팅까지, 필요한 업무를 찾아보세요. 분야별 점검표와 월 예상 비용 계산기를 제공합니다.";
 
 export const metadata: Metadata = {
     title: { absolute: TITLE },
     description: DESC,
     alternates: { canonical: URL },
+    keywords: null,
     robots: renewalRobots(),
-    openGraph: { title: TITLE, description: DESC, url: URL, type: "website", locale: "ko_KR", images: [ogImage("lawfirm-marketing")] },
-    twitter: { card: "summary_large_image", title: TITLE, description: DESC },
+    openGraph: { title: TITLE, description: DESC, url: URL, type: "website", locale: "ko_KR", images: [{ ...ogImage("lawfirm-marketing"), alt: TITLE }] },
+    twitter: { card: "summary_large_image", title: TITLE, description: DESC, images: [ogImage("lawfirm-marketing").url] },
 };
 
 const jsonLd = graph(
@@ -29,11 +30,14 @@ const jsonLd = graph(
         name: TITLE,
         description: DESC,
         inLanguage: "ko-KR",
-        about: { "@id": organizationId() },
+        publisher: { "@id": organizationId() },
+        mainEntity: { "@id": `${URL}#services` },
+        isPartOf: { "@id": `${absUrl("/")}#website` },
     },
     {
         "@type": "ItemList",
         "@id": `${URL}#services`,
+        numberOfItems: directory.length,
         itemListElement: directory.map((s, i) => ({
             "@type": "ListItem",
             position: i + 1,

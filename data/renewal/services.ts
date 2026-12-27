@@ -8,7 +8,7 @@
 //  - 아직 확정되지 않은 정책(계약 조건·검수 절차·SLA)을 확정된 것처럼 쓰지 않는다
 //  - 실적 수치를 지어내지 않는다
 
-import type { originalSlugs } from "./directory";
+import type { originalSlugs, TopicSlug } from "./directory";
 
 export interface ServiceFaq {
     q: string;
@@ -33,7 +33,7 @@ export interface ServiceContent {
     metrics: string[];
     faq: ServiceFaq[];
     /** 관련 서비스 slug */
-    related: string[];
+    related: TopicSlug[];
     /** 서비스 소개 아래에 거는 실제 운영 결과물 링크(있을 때만) */
     showcase?: { label: string; href: string };
 }
@@ -43,14 +43,14 @@ export const SERVICES: ServiceContent[] = [
     {
         slug: "naver-ads",
         en: "Paid Media",
-        name: "변호사 네이버·구글 광고",
-        metaTitle: "변호사 네이버·구글 광고 대행 · 파워링크 | 메이크디스원",
+        name: "변호사 네이버 광고",
+        metaTitle: "변호사 네이버 광고 대행 | 파워링크 비용과 키워드 운영 | 메이크디스원",
         metaDescription:
-            "네이버 파워링크와 Google Ads를 상담·수임 데이터에 연결해 운영합니다. 클릭수가 아니라 실제로 상담이 잡힌 키워드를 기준으로 예산을 재배분합니다.",
-        h1: "상담을 기준으로 광고합니다.",
-        lead: "네이버·구글 광고비를 실제 상담 성과에 맞춰 조정합니다.",
+            "네이버 파워링크로 변호사와 법무법인을 찾는 검색어를 분석합니다. 지역·사건별 입찰가, 제외 키워드, 전화 상담 한 건당 광고비를 조정하는 과정을 확인하세요.",
+        h1: "변호사 네이버 검색광고",
+        lead: "파워링크에서 어느 검색어가 실제 상담으로 이어졌는지 확인하고 지역과 시간대별 광고비를 조정합니다.",
         definition:
-            "법률 문제를 검색하는 사람에게 로펌을 알리는 유료 광고입니다. 네이버 파워링크와 구글 광고를 중심으로, 상담이 발생한 검색어에 예산을 집중합니다.",
+            "법률 문제를 검색하는 사람에게 로펌을 알리는 유료 광고입니다. 네이버 파워링크의 실제 검색어와 접수 결과를 대조해 상담으로 이어진 키워드에 예산을 집중합니다.",
         forWhom: [
             "지금 당장 상담 유입이 필요한 로펌",
             "광고비는 쓰고 있으나 어느 키워드에서 상담이 오는지 모르는 곳",
@@ -98,7 +98,7 @@ export const SERVICES: ServiceContent[] = [
                 a: "변호사 광고는 변호사법과 대한변호사협회 광고 규정의 적용을 받습니다. 표현과 소재는 이 범위 안에서 작성합니다. 구체적인 심의 절차와 책임 범위는 계약 시점에 서면으로 정합니다.",
             },
         ],
-        related: ["conversion", "lawfirm-website"],
+        related: ["google-ads", "lawyer-ads", "conversion"],
     },
 
     /* ─────────────────────────── SEARCH ─────────────────────────── */
@@ -106,11 +106,11 @@ export const SERVICES: ServiceContent[] = [
         slug: "lawfirm-seo",
         en: "Search",
         name: "법무법인·변호사 SEO",
-        metaTitle: "로펌 SEO · 변호사 검색 노출 | MAKETHIS1",
+        metaTitle: "로펌 SEO | 구글·네이버 검색 노출과 홈페이지 최적화 | 메이크디스원",
         metaDescription:
-            "네이버·구글 검색에서 로펌을 찾기 쉽도록 홈페이지와 글을 정비합니다. 사건 분야별 검색어, 페이지 구조, 기술 문제를 함께 확인합니다.",
-        h1: "검색에서 찾기 쉽게.",
-        lead: "네이버·구글 검색에 맞춰 홈페이지와 글을 정비합니다.",
+            "구글과 네이버에서 법무법인 홈페이지가 검색되지 않을 때 확인할 항목을 정리했습니다. 페이지 색인부터 사건별 제목, 내부 링크와 클릭 변화까지 살펴보세요.",
+        h1: "로펌 검색 최적화 (SEO)",
+        lead: "의뢰인이 사건을 검색했을 때 필요한 설명과 담당 변호사를 찾을 수 있도록 홈페이지와 칼럼을 정비합니다.",
         definition:
             "SEO는 홈페이지와 글이 검색 결과에 나타나기 쉽게 고치는 일입니다. 의뢰인이 찾는 질문에 맞춰 내용을 쓰고, 검색엔진이 읽을 수 있게 구조를 정리합니다.",
         forWhom: [
@@ -151,19 +151,19 @@ export const SERVICES: ServiceContent[] = [
                 a: "보장하지 않습니다. 검색 순위는 검색엔진이 결정하며 알고리즘도 계속 바뀝니다. 보장을 약속하는 곳이 있다면 그 근거를 확인해 보시기를 권합니다.",
             },
         ],
-        related: ["geo", "lawfirm-blog"],
+        related: ["geo", "lawfirm-website", "blog-recovery"],
     },
 
     /* ─────────────────────────── AI SEARCH ─────────────────────────── */
     {
         slug: "geo",
         en: "AI Search",
-        name: "로펌 AI 검색 최적화 · GEO",
-        metaTitle: "로펌 AI 검색 대응 · GEO | MAKETHIS1",
+        name: "로펌 AI 검색 최적화",
+        metaTitle: "변호사 AI 검색 최적화 | ChatGPT·구글·네이버 GEO | 메이크디스원",
         metaDescription:
-            "AI가 로펌의 정보를 정확히 이해하도록 정보 구조를 정리합니다. 노출을 보장하는 서비스가 아니라, 이해되기 쉬운 상태를 만드는 작업입니다.",
-        h1: "AI가 읽기 쉽게.",
-        lead: "홈페이지·블로그·지도에 흩어진 로펌 정보를 맞춥니다.",
+            "ChatGPT와 구글·네이버 AI 검색에서 변호사 소속과 업무가 어떻게 소개되는지 점검합니다. 공식 프로필과 글의 출처, 실제 인용과 홈페이지 방문을 구분합니다.",
+        h1: "변호사 AI 검색 대응 (GEO)",
+        lead: "AI 답변에 표시된 이름과 경력, 업무분야를 공식 자료와 대조하고 잘못된 정보의 출처를 확인합니다.",
         definition:
             "ChatGPT·Gemini·네이버 AI가 로펌 정보를 이해하고 참고하기 쉽게 정리합니다. AI 검색 대응(GEO)이라고도 하며, 노출이나 추천을 보장하지 않습니다.",
         forWhom: [
@@ -204,7 +204,7 @@ export const SERVICES: ServiceContent[] = [
                 a: "정보 일관성 정비는 AI와 무관하게 검색과 지도 노출에도 도움이 됩니다. 나중에 필요해질 때 급히 하는 것보다 비용이 적게 듭니다.",
             },
         ],
-        related: ["lawfirm-seo", "lawfirm-blog"],
+        related: ["lawfirm-seo", "brand", "case-content"],
     },
 
     /* ─────────────────────────── CONTENT ─────────────────────────── */
@@ -212,11 +212,11 @@ export const SERVICES: ServiceContent[] = [
         slug: "lawfirm-blog",
         en: "Content",
         name: "변호사 블로그 마케팅",
-        metaTitle: "변호사 블로그 마케팅 · 운영 대행 | 메이크디스원",
+        metaTitle: "변호사 블로그 마케팅 대행 | 법률 원고 검수와 운영 비용 | 메이크디스원",
         metaDescription:
-            "변호사의 사건 경험과 법률 정보를 의뢰인이 이해하기 쉬운 글로 만듭니다. 기자·방송작가 출신이 쓰고 오래된 글도 점검합니다.",
-        h1: "사건 경험을 글로.",
-        lead: "의뢰인이 궁금한 질문에 답하고, 오래된 글은 고칩니다.",
+            "변호사 블로그 운영 대행의 월 20회 발행 범위와 원고 검수 절차를 확인하세요. 상담 질문을 주제로 고르고 홈페이지 칼럼에 연결한 뒤 문의 경로를 분석합니다.",
+        h1: "변호사 블로그 마케팅",
+        lead: "첫 상담에서 자주 받는 질문을 글로 만들고, 예전에 쓴 글의 내용과 연락 방법도 점검합니다.",
         definition:
             "변호사의 실제 사건 경험과 법률 정보를 의뢰인이 이해할 수 있는 글로 옮깁니다. 블로그와 홈페이지에 발행하고, 내용이 오래되면 다시 확인합니다.",
         forWhom: [
@@ -257,7 +257,7 @@ export const SERVICES: ServiceContent[] = [
                 a: "제작 과정에 AI 도구를 씁니다. 다만 주제 선정, 취재, 판단 근거 정리, 최종 문장은 사람이 합니다. AI는 도구이지 상품이 아닙니다.",
             },
         ],
-        related: ["lawfirm-seo", "geo"],
+        related: ["case-content", "blog-recovery", "cost"],
         showcase: { label: "운영 중인 변호사 블로그 보기", href: "/blog" },
     },
 
@@ -265,12 +265,12 @@ export const SERVICES: ServiceContent[] = [
     {
         slug: "lawfirm-website",
         en: "Website",
-        name: "법무법인·변호사 홈페이지 제작",
-        metaTitle: "법무법인·변호사 홈페이지 제작과 운영 | 메이크디스원",
+        name: "법무법인 홈페이지 제작",
+        metaTitle: "법무법인 홈페이지 제작 | 변호사 사이트 개편과 비용 | 메이크디스원",
         metaDescription:
-            "로펌의 업무 분야를 쉽게 확인하고 상담할 수 있는 홈페이지를 만듭니다. 검색 노출과 모바일 사용을 함께 고려합니다.",
-        h1: "상담하기 쉬운 홈페이지.",
-        lead: "업무 분야 확인부터 전화·카카오 문의까지, 간결하게.",
+            "법무법인 홈페이지 제작 견적을 비교할 때 확인할 항목을 안내합니다. 기존 칼럼과 검색 주소 이전, 변호사 프로필, 모바일 상담 접수까지 공개 전 점검표로 확인하세요.",
+        h1: "법무법인 홈페이지 제작",
+        lead: "의뢰인이 사건 분야와 담당 변호사를 확인한 뒤 전화나 카카오톡으로 문의할 수 있도록 설계합니다.",
         definition:
             "의뢰인이 사건 분야와 변호사 정보를 확인하고, 편하게 연락할 수 있는 홈페이지를 만듭니다. 검색 노출과 모바일 사용을 함께 고려합니다.",
         forWhom: [
@@ -311,19 +311,19 @@ export const SERVICES: ServiceContent[] = [
                 a: "도메인과 콘텐츠 소유권은 로펌에 두는 것을 원칙으로 합니다. 구체적인 조건은 계약서에 명시합니다.",
             },
         ],
-        related: ["conversion", "lawfirm-seo"],
+        related: ["landing", "intake", "lawfirm-seo"],
     },
 
     /* ─────────────────────────── DATA & CONVERSION ─────────────────────────── */
     {
         slug: "conversion",
         en: "Data & Conversion",
-        name: "로펌 상담·광고 성과 분석",
-        metaTitle: "로펌 상담 전환 · 수임 데이터 분석 | MAKETHIS1",
+        name: "마케팅 성과 분석",
+        metaTitle: "로펌 상담 전환 분석 | 변호사 광고 효과와 상담당 비용 | 메이크디스원",
         metaDescription:
-            "상담이 들어온 경로와 비용을 비교합니다. 수임 데이터는 로펌이 제공한 범위에서 연결합니다.",
-        h1: "어디서 상담이 오는지.",
-        lead: "상담이 들어온 경로와 비용을 같은 기준으로 비교합니다.",
+            "전화·카카오톡·홈페이지 문의와 실제 상담을 대조해 변호사 광고 효과를 분석합니다. 중복 접수와 미응답을 구분하고, 유효상담 비용과 수임 경로를 계산하는 방법입니다.",
+        h1: "로펌 상담·수임 경로 분석",
+        lead: "광고비를 어디에 썼고 어떤 문의가 상담으로 이어졌는지 확인합니다. 수임 결과는 로펌에서 공유한 범위까지 연결합니다.",
         definition:
             "광고·검색·콘텐츠·홈페이지에 공통으로 적용하는 성과 분석입니다. 상담 경로와 비용을 연결해 예산을 조정합니다. 수임 데이터는 로펌이 제공한 범위에서만 확인합니다.",
         forWhom: [
@@ -364,7 +364,7 @@ export const SERVICES: ServiceContent[] = [
                 a: "광고 계정과 분석 도구는 로펌 명의로 두는 것을 원칙으로 합니다. 이관 조건은 계약서에 명시합니다.",
             },
         ],
-        related: ["naver-ads", "lawfirm-website"],
+        related: ["law-firm-ads", "intake", "cost"],
     },
 ];
 
@@ -373,4 +373,4 @@ export function getService(slug: string): ServiceContent | undefined {
 }
 
 /** 페이지 하단 "최종 업데이트" 표기용. 실제로 손볼 때 같이 고친다. */
-export const SERVICES_UPDATED_AT = "2026-12-24";
+export const SERVICES_UPDATED_AT = "2026-12-28";

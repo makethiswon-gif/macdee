@@ -27,6 +27,7 @@ const icons: Record<TopicSlug, typeof Search> = {
 
 const filters = ["전체", ...categories] as const;
 const normalize = (v: string) => v.toLowerCase().normalize("NFKC")
+    .replace(/구글\s*애즈|google\s*ads/g, "google광고")
     .replace(/쓰레드/g, "스레드").replace(/유투브/g, "유튜브")
     .replace(/챗지피티|챗gpt/g, "chatgpt").replace(/구글/g, "google")
     .replace(/네이버/g, "naver").replace(/[\s·.()–-]+/g, "");

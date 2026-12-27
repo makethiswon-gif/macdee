@@ -4,18 +4,20 @@ import { GROWTH_OFFER, STANDARD_OFFER } from "./upgrade";
 type Pair = readonly [label: string, text: string];
 export type Guide = {
     title: string;
+    description: string;
     intro: string;
     example: string;
     rows: readonly [Pair, Pair, Pair];
     action: string;
     metrics: string;
     faq: readonly [Pair, Pair];
-    related: readonly [TopicSlug, TopicSlug, TopicSlug];
+    related: readonly [TopicSlug, TopicSlug, TopicSlug, ...TopicSlug[]];
 };
 
 export const guideCopy: Record<GuideSlug, Guide> = {
     "lawyer-ads": {
-        title: "변호사 광고 대행과 비용, 개업부터 첫 상담까지",
+        title: "변호사 광고 대행 | 사건별 광고 방법과 비용",
+        description: "변호사 광고를 어디서 시작할지 고민이라면 이름 검색과 사건 검색을 나눠 보세요. 매체비 책정, 광고 문구 검토, 프로필과 상담 예약을 연결하는 방법을 설명합니다.",
         intro: "어떤 사건을 더 맡고 싶으신가요? 변호사 한 분의 주력 사건을 정하고, 의뢰인이 이름을 검색한 순간부터 상담을 예약할 때까지 필요한 광고와 글을 만듭니다.",
         example: "경찰 조사를 앞둔 의뢰인을 만나려면",
         rows: [
@@ -29,10 +31,11 @@ export const guideCopy: Record<GuideSlug, Guide> = {
             ["변호사 광고 비용은 어떻게 정하나요?", `메이크디스원의 로펌 통합 운영은 ${STANDARD_OFFER.price}부터입니다. 네이버와 구글에 지불하는 광고비는 별도입니다. 주력 지역의 예상 클릭 비용과 한 주에 받을 수 있는 상담 수를 보고 매체비를 정합니다.`],
             ["변호사 광고 규정은 어느 단계에서 확인하나요?", "원고와 광고 소재를 만들 때 경력의 근거, 전문 분야 표기, 결과를 예단하는 표현을 확인합니다. 매체별 표시 사항과 최종 문안은 담당 변호사가 현행 규정에 맞춰 검토한 뒤 게시합니다."],
         ],
-        related: ["cost", "naver-ads", "brand"],
+        related: ["naver-ads", "brand", "law-firm-ads"],
     },
     "law-firm-ads": {
-        title: "법무법인 광고 대행과 분야별 예산 배분",
+        title: "법무법인 광고 대행 | 지점별 예산 배분과 상담 분석",
+        description: "법무법인 광고를 본점과 지점에서 함께 집행할 때 겹치는 검색어와 비용을 확인하세요. 분야별 예산 배분부터 상담 이관, 중복 문의 집계까지 운영표로 살펴봅니다.",
         intro: "같은 법무법인에서도 기업 자문과 개인 사건은 고객이 다릅니다. 분야별 광고비와 담당 변호사, 지점별 상담 창구를 연결해 어느 팀에 문의가 들어왔는지 확인합니다.",
         example: "본점과 분사무소가 함께 광고한다면",
         rows: [
@@ -46,10 +49,11 @@ export const guideCopy: Record<GuideSlug, Guide> = {
             ["법무법인 광고비는 지점 수대로 나누면 되나요?", "우선 지점별로 받을 수 있는 사건과 상담 시간을 정합니다. 지역이 겹치면 실제 담당 팀을 한 곳으로 정하고, 분야별 유효상담 비용과 여력을 보며 배분합니다."],
             ["여러 광고 대행사를 한 번에 바꿔야 하나요?", "한 분야의 광고 내역과 상담 기록부터 같은 기준으로 비교할 수 있습니다. 계정 소유권과 계약 종료일을 확인하고 인계 가능한 채널부터 전환합니다."],
         ],
-        related: ["handover", "conversion", "landing"],
+        related: ["handover", "conversion", "lawyer-ads"],
     },
     cost: {
-        title: "변호사 마케팅 비용과 법무법인 광고 견적 비교",
+        title: "변호사 마케팅 비용 계산기 | 로펌 광고 견적 비교",
+        description: "변호사 마케팅 비용을 월 운영비와 네이버·구글 광고비로 나눠 계산해 보세요. 블로그·유튜브 등 세 가지 운영안의 포함 항목과 별도 제작비를 비교할 수 있습니다.",
         intro: "한 달에 실제로 나가는 돈은 대행사 운영비와 매체에 지불할 광고비를 합쳐야 알 수 있습니다. 영상 촬영과 새 홈페이지 제작처럼 견적이 달라지는 항목도 확인해 보세요.",
         example: "견적서에서 따로 볼 세 가지",
         rows: [
@@ -67,6 +71,7 @@ export const guideCopy: Record<GuideSlug, Guide> = {
     },
     agency: {
         title: "로펌 마케팅 대행사 선정과 견적 비교 방법",
+        description: "변호사 마케팅 대행사를 고를 때 견적서에서 놓치기 쉬운 항목을 정리했습니다. 기획과 원고 검수, 광고 계정 관리, 계약 종료 시 인수인계까지 미팅 질문지로 확인하세요.",
         intro: "변호사 마케팅 업체를 비교할 때는 같은 사건과 같은 예산을 주고 첫 달에 바꿀 일을 물어보세요. 답변에서 기획, 검수, 보고를 누가 하는지 알 수 있습니다.",
         example: "제안 미팅에 가져갈 질문 세 가지",
         rows: [
@@ -84,6 +89,7 @@ export const guideCopy: Record<GuideSlug, Guide> = {
     },
     opening: {
         title: "변호사 개업 마케팅과 법률사무소 첫 홍보 준비",
+        description: "변호사 개업 전부터 법률사무소를 연 첫 달까지 필요한 마케팅을 일정별로 정리했습니다. 지도 등록, 홈페이지, 첫 블로그 글과 상담 접수 순서를 확인하세요.",
         intro: "혼자 개업할 때는 전화를 받기 어려운 시간도 많습니다. 사무소 이름으로 검색한 사람이 위치와 담당 업무, 연락할 방법을 찾게 만드는 일부터 시작합니다.",
         example: "사무실을 여는 첫 달의 순서",
         rows: [
@@ -101,6 +107,7 @@ export const guideCopy: Record<GuideSlug, Guide> = {
     },
     brand: {
         title: "변호사 퍼스널 브랜딩과 온라인 프로필 관리",
+        description: "변호사 이름을 검색했을 때 동명이인과 옛 소속이 먼저 보인다면 프로필을 점검하세요. 홈페이지 소개와 기고문, 영상에 현재 경력과 주력 업무를 연결하는 방법입니다.",
         intro: "소개받은 변호사를 다시 검색했을 때 동명이인이나 예전 소속이 먼저 보일 수 있습니다. 현재 맡는 일과 상담 방식이 채널마다 일치하도록 정리합니다.",
         example: "기업 계약을 검토하는 변호사 소개",
         rows: [
@@ -118,6 +125,7 @@ export const guideCopy: Record<GuideSlug, Guide> = {
     },
     handover: {
         title: "로펌 광고 대행사 변경과 계정 이관 점검",
+        description: "로펌 광고 대행사를 변경할 때 계정, 도메인, 원고와 영상 원본을 어떻게 넘겨받을지 확인하세요. 광고 중단과 중복 결제를 줄이기 위한 채널별 인수 점검표를 제공합니다.",
         intro: "대행사를 바꾸는 동안에도 광고와 전화는 이어져야 합니다. 기존 계약을 종료하기 전에 계정, 도메인, 제작물의 소유권과 이관 가능한 범위를 확인합니다.",
         example: "담당자가 바뀌기 전 확인할 목록",
         rows: [
@@ -135,6 +143,7 @@ export const guideCopy: Record<GuideSlug, Guide> = {
     },
     "place": {
         title: "변호사 네이버 플레이스 등록과 지도 검색 관리",
+        description: "법률사무소 개업이나 이전 뒤 네이버 플레이스와 구글 지도에 표시되는 위치를 확인하세요. 건물 입구 사진부터 주차 안내, 전화와 방문 예약까지 점검합니다.",
         intro: "사무소를 소개받고 지도를 열었는데 이전 주소와 새 주소가 함께 보인다면 방문부터 어려워집니다. 네이버 플레이스와 구글 지도, 홈페이지에 안내한 정보를 대조합니다.",
         example: "사무실을 이전했을 때",
         rows: [
@@ -151,7 +160,8 @@ export const guideCopy: Record<GuideSlug, Guide> = {
         related: ["opening", "lawfirm-seo", "intake"],
     },
     "google-ads": {
-        title: "변호사 구글 광고 대행과 기업 자문 검색 캠페인",
+        title: "변호사 구글 광고 대행 | 기업 자문 검색광고 운영",
+        description: "변호사 구글 광고에서 계약서 양식 검색과 기업 자문 의뢰를 구분하는 방법입니다. Google Ads 검색어 검토, 지역·언어 설정, 미팅과 견적 요청 분석을 다룹니다.",
         intro: "같은 ‘계약서 검토’ 검색에도 샘플을 찾는 사람과 이번 주 계약을 앞둔 회사가 섞여 있습니다. 구글 광고에서는 검색어와 도착 페이지를 의뢰 목적에 맞춰 나눕니다.",
         example: "해외 계약을 준비하는 기업을 만날 때",
         rows: [
@@ -168,7 +178,8 @@ export const guideCopy: Record<GuideSlug, Guide> = {
         related: ["naver-ads", "landing", "law-firm-ads"],
     },
     "blog-recovery": {
-        title: "변호사 블로그 방문자 감소와 네이버 검색 유입 진단",
+        title: "변호사 블로그 유입 감소 원인과 네이버 검색 진단",
+        description: "네이버 블로그 유입이 줄었다면 글별 방문, 검색어, 실제 상담을 같은 기간으로 비교하세요. 변호사 블로그에서 수정할 글과 유지할 글을 고르는 기준을 안내합니다.",
         intro: "한때 많이 읽힌 글 한 편만 줄었는지, 검색으로 오는 방문 전체가 줄었는지부터 가립니다. 그다음 상담이 줄어든 시점과 겹치는지 확인합니다.",
         example: "조회수가 떨어졌을 때 첫 비교",
         rows: [
@@ -186,6 +197,7 @@ export const guideCopy: Record<GuideSlug, Guide> = {
     },
     "case-content": {
         title: "변호사 성공사례와 법률 칼럼 제작",
+        description: "변호사 성공사례와 판례 해설을 구분하고, 법률 칼럼에 담을 쟁점과 근거를 고르는 방법입니다. 공개 범위와 개인 식별 정보, 게시 후 수정까지 검수표로 확인하세요.",
         intro: "판결 결과만 나열하면 독자는 자신의 상황과 무엇이 다른지 알기 어렵습니다. 담당 변호사에게 판단을 바꾼 사실과 검토 과정을 묻고 공개 가능한 내용만 글로 정리합니다.",
         example: "가족 간 재산 분쟁을 다룬다면",
         rows: [
@@ -203,6 +215,7 @@ export const guideCopy: Record<GuideSlug, Guide> = {
     },
     "youtube": {
         title: "변호사 유튜브 마케팅과 쇼츠 촬영·편집",
+        description: "변호사 유튜브 채널에서 상담 질문을 일반 영상과 쇼츠로 나누는 방법을 설명합니다. 월 20회 편성 예시와 촬영 준비, 자막 검수, 편집·운영 범위를 확인하세요.",
         intro: "한 번의 촬영에서 길게 설명할 질문과 짧게 짚을 오해를 나눕니다. 시청자가 영상에서 소개한 변호사와 상담 방법을 다시 찾을 수 있도록 채널도 정비합니다.",
         example: "경찰 조사 전 준비를 영상으로 만든다면",
         rows: [
@@ -219,7 +232,8 @@ export const guideCopy: Record<GuideSlug, Guide> = {
         related: ["cost", "social", "brand"],
     },
     "social": {
-        title: "전문직 인스타그램·스레드 운영 대행",
+        title: "변호사·전문직 SNS 마케팅 | 인스타그램·스레드 대행",
+        description: "변호사와 전문직의 인스타그램·스레드 운영을 어떻게 맡길 수 있을까요? 강연, 사무소 소식, 상담 질문을 릴스와 짧은 글로 기획하고 문의로 연결하는 예시입니다.",
         intro: "프로필을 보고도 누구에게 무슨 일을 맡길 수 있는지 모른다면 게시물만 늘려서는 해결하기 어렵습니다. 소개, 고정 게시물, 예약 경로를 정리한 뒤 채널별로 소재를 고릅니다.",
         example: "사무소 상담 시간이 달라졌다면",
         rows: [
@@ -237,6 +251,7 @@ export const guideCopy: Record<GuideSlug, Guide> = {
     },
     "landing": {
         title: "변호사 광고 랜딩페이지와 사건별 업무분야 제작",
+        description: "변호사 광고를 누른 의뢰인이 담당자와 예약 방법을 바로 찾도록 사건별 랜딩페이지를 설계합니다. 재산분할 상담을 예로 모바일 첫 화면과 문의 경로를 살펴보세요.",
         intro: "‘이혼 재산분할’을 검색해 들어온 사람이 다시 전체 업무 목록을 훑지 않아도 되도록 광고의 질문에 곧바로 답하는 화면을 만듭니다.",
         example: "재산분할 광고를 눌렀을 때",
         rows: [
@@ -254,6 +269,7 @@ export const guideCopy: Record<GuideSlug, Guide> = {
     },
     "intake": {
         title: "변호사 상담 예약과 전화·카카오 문의 동선 개선",
+        description: "로펌 전화 문의가 실제 예약으로 이어지지 않는 이유를 찾아보세요. 부재중 전화와 카카오톡 중복 문의를 구분하고 회신부터 상담 완료까지 단계별로 점검합니다.",
         intro: "광고를 보고 전화한 사람이 회의나 재판 때문에 연결되지 않을 때 어떻게 다시 연락할 수 있는지 살펴봅니다. 문의 버튼을 누른 다음의 절차까지 점검합니다.",
         example: "재판 중 걸려 온 전화 한 통",
         rows: [
@@ -271,6 +287,7 @@ export const guideCopy: Record<GuideSlug, Guide> = {
     },
     "professional": {
         title: "전문직 마케팅 대행과 업종별 채널 선택",
+        description: "세무사·노무사·변리사·회계사·법무사 마케팅을 업무 유형별로 비교하세요. 지역 방문, 정기 관리, 기업 자문 중 원하는 고객에 맞춰 광고와 콘텐츠를 선택합니다.",
         intro: "세무·노무·회계·특허 사무소는 개인 문의와 기업 계약의 결정 과정이 다릅니다. 업무를 한 번 맡기는 고객과 매달 자문을 원하는 고객을 나눠 시작합니다.",
         example: "어디에 먼저 투자할지 고르는 기준",
         rows: [
@@ -284,10 +301,11 @@ export const guideCopy: Record<GuideSlug, Guide> = {
             ["전문직 마케팅 비용도 로펌과 같나요?", "공개한 로펌 상품은 법률사무소 기준입니다. 다른 업종은 업무 범위와 자료 검토 방식, 운영 채널을 확인한 뒤 별도로 협의합니다."],
             ["여러 채널을 동시에 열어야 하나요?", "지금 고객이 확인하는 채널 하나와 공식 문의처를 먼저 연결합니다. 이후 반복해서 받는 질문을 기준으로 다음 채널을 고릅니다."],
         ],
-        related: ["tax", "labor", "patent"],
+        related: ["tax", "labor", "patent", "accounting", "scrivener"],
     },
     "tax": {
         title: "세무사 마케팅과 세무법인 기장 고객 확보",
+        description: "세무사 마케팅에서 일회성 신고 문의와 정기 기장 상담을 구분하세요. 쇼핑몰 사업자를 예로 업종별 블로그 주제와 거래처 변경 안내, 월 계약 분석을 소개합니다.",
         intro: "신고 기간에만 문의가 몰리는 사무소라면 기장 상담을 따로 받을 수 있는지 살펴봅니다. 일회성 신고와 매달 맡기는 업무를 첫 화면에서 구분합니다.",
         example: "온라인 쇼핑몰 대표가 기장을 알아볼 때",
         rows: [
@@ -305,6 +323,7 @@ export const guideCopy: Record<GuideSlug, Guide> = {
     },
     "labor": {
         title: "노무사 마케팅과 노무법인 기업 자문 홍보",
+        description: "노무사 마케팅으로 기업 자문을 알리려면 인사팀이 내부에 공유할 자료가 필요합니다. 정기 자문과 프로젝트의 범위, 개인 상담 분류, 제안 요청 경로를 확인하세요.",
         intro: "같은 임금 문제로 찾아와도 회사의 인사 담당자와 근로자가 원하는 도움은 다릅니다. 첫 방문에서 어느 쪽의 어떤 업무인지 선택할 수 있게 안내합니다.",
         example: "기업 인사팀이 자문을 찾는 과정",
         rows: [
@@ -322,6 +341,7 @@ export const guideCopy: Record<GuideSlug, Guide> = {
     },
     "patent": {
         title: "변리사 마케팅과 특허사무소 출원 상담 설계",
+        description: "변리사 마케팅에서 상표와 기술 특허 문의를 구분하는 방법입니다. 공개할 수 있는 업무 소개부터 기술 자료를 받기 전 상담 경로, 출원 의뢰까지 살펴봅니다.",
         intro: "브랜드 이름을 정한 사업자와 출시 전 기술을 검토하는 기업은 첫 질문부터 다릅니다. 상표와 기술 상담을 구분하고 공개해도 되는 정보부터 안내합니다.",
         example: "신제품을 준비하는 기업의 첫 문의",
         rows: [
@@ -339,6 +359,7 @@ export const guideCopy: Record<GuideSlug, Guide> = {
     },
     "accounting": {
         title: "회계사 마케팅과 회계법인 기업 고객 홍보",
+        description: "회계사 마케팅을 준비하는 회계법인을 위해 기업 담당자와 경영진이 확인할 내용을 나눴습니다. 재무 자문 소개, 실사 준비, 미팅과 제안 요청을 연결하는 방법입니다.",
         intro: "회계 자문은 실무자가 먼저 조사하고 임원이 제안을 검토할 수 있습니다. 두 사람이 같은 화면에서 업무 범위와 다음 절차를 확인하게 구성합니다.",
         example: "투자 유치를 앞둔 회사가 자료를 검토할 때",
         rows: [
@@ -356,6 +377,7 @@ export const guideCopy: Record<GuideSlug, Guide> = {
     },
     "scrivener": {
         title: "법무사 마케팅과 지역 등기 상담 연결",
+        description: "법무사 마케팅에서 지도 검색과 등기 상담을 연결하는 방법입니다. 부동산·법인 등기별 방문 안내, 준비 사항, 예약과 실제 의뢰를 나눠 확인하세요.",
         intro: "등기를 알아보는 고객은 방문 가능 시간과 필요한 자료를 먼저 물어봅니다. 지역에서 사무소를 찾고 자신에게 필요한 업무를 확인하는 순서를 짧게 만듭니다.",
         example: "이사 날짜가 정해진 방문객이라면",
         rows: [

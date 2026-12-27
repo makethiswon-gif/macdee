@@ -115,6 +115,11 @@ export default function HomeScroll({ insights, total }: { insights: InsightItem[
                             </article>
                         ))}
                     </div>
+                    <nav aria-label="마케팅 업무분야" className="flex flex-wrap gap-x-7 gap-y-3 mt-8">
+                        <Link className={s.more} href={path("/lawfirm-marketing/lawyer-ads")}>변호사 광고 <span aria-hidden="true">→</span></Link>
+                        <Link className={s.more} href={path("/lawfirm-marketing/law-firm-ads")}>법무법인 광고 <span aria-hidden="true">→</span></Link>
+                        <Link className={s.more} href={path("/lawfirm-marketing")}>전체 업무분야 <span aria-hidden="true">→</span></Link>
+                    </nav>
                     <p className={s.foot} data-fx>운영 범위는 상품에 따라 다릅니다. 조건부 항목은 확정 서비스가 아니며, 필요성·광고 허용 여부에 따라 검토합니다.</p>
                 </section>
 
@@ -243,7 +248,7 @@ export default function HomeScroll({ insights, total }: { insights: InsightItem[
                             </li>
                         ))}
                     </ul>
-                    <p className={s.foot} data-fx>{PLANS_FOOTNOTE}</p>
+                    <p className={s.foot} data-fx>{PLANS_FOOTNOTE}<br /><Link className={s.more} href={path("/lawfirm-marketing/cost")}>월 마케팅 비용 계산하기 <span aria-hidden="true">→</span></Link></p>
                     <div className={s.faq} data-fx>
                         <p className={s.lab}>자주 묻는 질문</p>
                         {PLANS_FAQ.map((f) => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}

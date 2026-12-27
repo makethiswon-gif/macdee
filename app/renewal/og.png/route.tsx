@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import { guides } from "@/data/renewal/directory";
+import { practiceNotes } from "@/data/renewal/practice-notes";
 
 // 리뉴얼 공용 OG 이미지 (Phase 11 — §6.2 "OG 재제작").
 //
@@ -24,10 +26,14 @@ const FONT_DIR = join(process.cwd(), "node_modules/pretendard/dist/public/static
 const WORDMARK = join(process.cwd(), "public/brand/makethis1-white-v1.png");
 
 const OG_COPY: Record<string, { kicker?: string; lines: [string, string?] }> = {
+    ...Object.fromEntries(guides.map(g => [g.slug, {
+        kicker: g.category,
+        lines: [g.name, practiceNotes[g.slug].title] as [string, string],
+    }])),
     "lawfirm-marketing": { kicker: "업무분야", lines: ["변호사와 전문직을 위한", "마케팅 업무분야"] },
     "lawyer-ads": { kicker: "변호사 광고", lines: ["변호사 광고 방법과", "비용 알아보기"] },
     "law-firm-ads": { kicker: "법무법인 광고", lines: ["분야별 광고 운영과", "지점별 예산 배분"] },
-    "naver-ads": { kicker: "광고 운영", lines: ["상담을 기준으로", "광고합니다."] },
+    "naver-ads": { kicker: "네이버 광고", lines: ["변호사 검색광고", "파워링크 운영과 비용"] },
     "lawfirm-seo": { kicker: "검색 노출", lines: ["검색에서", "찾기 쉽게."] },
     geo: { kicker: "AI 검색", lines: ["AI가", "읽기 쉽게."] },
     "lawfirm-blog": { kicker: "블로그·콘텐츠", lines: ["사건 경험을", "글로."] },
@@ -44,6 +50,8 @@ const OG_COPY: Record<string, { kicker?: string; lines: [string, string?] }> = {
 export async function GET(request: Request) {
     const key = new URL(request.url).searchParams.get("p") || "";
     const copy = Object.prototype.hasOwnProperty.call(OG_COPY, key) ? OG_COPY[key] : { lines: ["로펌에 필요한", "모든 마케팅, 하나로."] as [string, string] };
+
+    const headlineSize = Math.min(76, Math.floor(1030 / Math.max(1, ...copy.lines.map(line => line?.length ?? 0))));
 
     const [bold, medium, wordmark] = await Promise.all([
         readFile(join(FONT_DIR, "Pretendard-Bold.otf")),
@@ -104,7 +112,7 @@ export async function GET(request: Request) {
                     />
                     <div
                         style={{
-                            fontSize: 76,
+                            fontSize: headlineSize,
                             fontWeight: 700,
                             lineHeight: 1.18,
                             letterSpacing: "-0.02em",
@@ -114,7 +122,7 @@ export async function GET(request: Request) {
                     </div>
                     <div
                         style={{
-                            fontSize: 76,
+                            fontSize: headlineSize,
                             fontWeight: 700,
                             lineHeight: 1.18,
                             letterSpacing: "-0.02em",

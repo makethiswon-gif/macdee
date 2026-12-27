@@ -11,6 +11,7 @@ const service = getService(SLUG)!;
 export const metadata: Metadata = {
     title: { absolute: service.metaTitle },
     description: service.metaDescription,
+    keywords: null,
     alternates: { canonical: URL },
     robots: renewalRobots(),
     openGraph: {
@@ -19,12 +20,13 @@ export const metadata: Metadata = {
         url: URL,
         type: "website",
         locale: "ko_KR",
-        images: [ogImage("lawfirm-blog")],
+        images: [{ ...ogImage(SLUG), alt: service.metaTitle }],
     },
     twitter: {
         card: "summary_large_image",
         title: service.metaTitle,
         description: service.metaDescription,
+        images: [ogImage(SLUG).url],
     },
 };
 

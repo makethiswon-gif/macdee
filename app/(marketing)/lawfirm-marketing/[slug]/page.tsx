@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, ArrowRight, Plus } from "lucide-react";
 import { directory, guides, HUB, topicHref } from "@/data/renewal/directory";
 import { guideCopy } from "@/data/renewal/guide-copy";
-import { absUrl, path, ogImage } from "@/data/renewal/site";
+import { absUrl, path, ogImage, COMPANY } from "@/data/renewal/site";
 import { breadcrumbJsonLd, graph, organizationId } from "@/lib/renewal/schema";
 import { PracticeEvidence, PracticeNav, PracticeNote, PracticeRequest } from "@/components/renewal/Practice";
 import { practiceNotes } from "@/data/renewal/practice-notes";
@@ -12,6 +12,7 @@ import RelatedInsights from "@/components/renewal/RelatedInsights";
 import MonthlyEstimate from "@/components/renewal/MonthlyEstimate";
 import s from "@/components/renewal/guide.module.css";
 
+export const revalidate = 600;
 type Props = { params: Promise<{slug: string}> };
 export const dynamicParams = false;
 export function generateStaticParams() {
@@ -26,12 +27,12 @@ async function lookup(params: Props["params"]) {
 }
 export async function generateMetadata({params}: Props): Promise<Metadata> {
     const {topic, guide, url, title} = await lookup(params);
-    const image = ogImage(["lawyer-ads","law-firm-ads"].includes(topic.slug) ? topic.slug : "lawfirm-marketing");
+    const image = { ...ogImage(topic.slug), alt: title };
     return {
-        title: {absolute: title}, description: guide.intro, keywords: null,
+        title: {absolute: title}, description: guide.description, keywords: null,
         alternates: {canonical: url},
-        openGraph: {title, description: guide.intro, url, type: "website", locale: "ko_KR", images:[image]},
-        twitter: {card: "summary_large_image", title, description: guide.intro, images: [image.url]},
+        openGraph: {title, description: guide.description, url, type: "website", siteName: COMPANY.legalName, locale: "ko_KR", images:[image]},
+        twitter: {card: "summary_large_image", title, description: guide.description, images: [image.url]},
     };
 }
 
@@ -41,11 +42,11 @@ export default async function Page({params}: Props) {
     const ad = topic.slug === "lawyer-ads" || topic.slug === "law-firm-ads";
     const faq = [...guide.faq, ...practiceNotes[topic.slug].faq];
     const data = graph({
-        "@type": "WebPage", "@id": url + "#webpage", name: title, url, description: guide.intro,
-        inLanguage: "ko-KR", mainEntity: { "@id": url + "#service" },
+        "@type": "WebPage", "@id": url + "#webpage", name: title, url, description: guide.description,
+        inLanguage: "ko-KR", isPartOf: { "@id": absUrl(HUB) + "#webpage" }, mainEntity: { "@id": url + "#service" },
     }, {
         "@type": "Service", "@id": url + "#service", name: topic.name, url,
-        description: guide.intro, provider: { "@id": organizationId() },
+        description: guide.description, serviceType: topic.name, provider: { "@id": organizationId(), "@type": "Organization", name: COMPANY.legalName, url: COMPANY.site },
     }, {
         "@type": "FAQPage", "@id": url + "#faq",
         mainEntity: faq.map(([name, text]) => ({ "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text } })),
@@ -96,7 +97,7 @@ export default async function Page({params}: Props) {
                 {links.map(t=><Link key={t.slug} href={path(topicHref(t))}>{t.name}<ArrowUpRight size={21}/></Link>)}
             </div></section>
         </div>
-        {ad && <RelatedInsights serviceSlug={topicHref(topic).slice(1)} />}
+        <RelatedInsights serviceSlug={topicHref(topic).slice(1)} />
         <PracticeRequest slug={topic.slug}/>
         <div className={s.bottom}><div className={s.wrap}>
             <Link href={path(HUB)}><ArrowLeft size={19}/> 전체 업무 보기</Link>
