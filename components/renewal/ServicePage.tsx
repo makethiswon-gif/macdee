@@ -6,10 +6,17 @@ import { COMPANY, PRIMARY_CTA, path, absUrl } from "@/data/renewal/site";
 import { getService, SERVICES_UPDATED_AT, type ServiceContent } from "@/data/renewal/services";
 import { breadcrumbJsonLd, organizationId } from "@/lib/renewal/schema";
 
+import { PracticeEvidence, PracticeNav, PracticeNote, PracticeRequest } from "./Practice";
+import { practiceNotes } from "@/data/renewal/practice-notes";
+
+function allFaq(service: ServiceContent) {
+    return service.faq.concat(practiceNotes[service.slug].faq.map(([q,a]) => ({q,a})));
+}
+
 // 서비스 상세 공용 템플릿.
 // RENEWAL_PLAN §7 의 GEO 구조를 그대로 따른다 —
 // 정의 → 대상 → 문제 → 프로세스 → 지표 → FAQ → 갱신일 → 관련.
-// 8개 페이지가 같은 뼈대를 쓰므로 여기를 고치면 전부 바뀐다.
+// 6개 페이지가 같은 뼈대를 쓰므로 여기를 고치면 전부 바뀐다.
 
 export default function ServicePage({ service }: { service: ServiceContent }) {
     const related = service.related.map(getService).filter(Boolean) as ServiceContent[];
@@ -30,7 +37,7 @@ export default function ServicePage({ service }: { service: ServiceContent }) {
                                 <li aria-hidden>/</li>
                                 <li>
                                     <Link href={path("/lawfirm-marketing")} className="hover:opacity-60">
-                                        서비스
+                                        업무분야
                                     </Link>
                                 </li>
                                 <li aria-hidden>/</li>
@@ -53,6 +60,8 @@ export default function ServicePage({ service }: { service: ServiceContent }) {
                 </Container>
             </section>
 
+            <PracticeNav original />
+            <PracticeNote slug={service.slug} />
             {/* ── 정의 · 대상 ── */}
             <Section tight>
                 <Container>
@@ -114,7 +123,7 @@ export default function ServicePage({ service }: { service: ServiceContent }) {
             </Section>
 
             {/* ── 프로세스 ── */}
-            <Section>
+            <Section id="scope">
                 <Container>
                     <SectionHeader eyebrow="Process" title="진행 순서" />
                     <ol className="mt-14">
@@ -167,12 +176,13 @@ export default function ServicePage({ service }: { service: ServiceContent }) {
                 </Container>
             </Section>
 
+            <PracticeEvidence slug={service.slug} />
             {/* ── FAQ ── */}
-            <Section>
+            <Section id="faq">
                 <Container>
                     <SectionHeader eyebrow="FAQ" title="자주 묻는 질문" />
                     <div className="mt-12 max-w-[880px]">
-                        {service.faq.map((f, i) => (
+                        {allFaq(service).map((f, i) => (
                             <Reveal key={f.q} index={i % 3}>
                                 <details className="mt-svc-details" style={{ borderTop: "1px solid var(--mt-line)" }}>
                                     <summary className="py-6 cursor-pointer font-semibold">{f.q}</summary>
@@ -190,6 +200,7 @@ export default function ServicePage({ service }: { service: ServiceContent }) {
             </Section>
 
             <RelatedInsights serviceSlug={service.slug} />
+            <PracticeRequest slug={service.slug} />
 
             {/* ── 관련 · CTA ── */}
             <Section dark tight>
@@ -210,7 +221,7 @@ export default function ServicePage({ service }: { service: ServiceContent }) {
 
                         <Reveal>
                             <div className="shrink-0">
-                                <Button href={path(PRIMARY_CTA.href)} variant="outline">
+                                <Button href={path("#request")} variant="outline">
                                     {PRIMARY_CTA.label} <span aria-hidden>→</span>
                                 </Button>
                             </div>
@@ -251,7 +262,7 @@ export function serviceJsonLd(service: ServiceContent, url: string) {
             {
                 "@type": "FAQPage",
                 "@id": `${url}#faq`,
-                mainEntity: service.faq.map((f) => ({
+                mainEntity: allFaq(service).map((f) => ({
                     "@type": "Question",
                     name: f.q,
                     acceptedAnswer: { "@type": "Answer", text: f.a },
@@ -259,7 +270,7 @@ export function serviceJsonLd(service: ServiceContent, url: string) {
             },
             breadcrumbJsonLd([
                 { name: "홈", path: "/" },
-                { name: "로펌 통합 마케팅", path: "/lawfirm-marketing" },
+                { name: "마케팅 업무분야", path: "/lawfirm-marketing" },
                 { name: service.name, path: `/${service.slug}` },
             ]),
         ],

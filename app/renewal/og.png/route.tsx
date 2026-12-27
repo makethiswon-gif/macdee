@@ -24,7 +24,9 @@ const FONT_DIR = join(process.cwd(), "node_modules/pretendard/dist/public/static
 const WORDMARK = join(process.cwd(), "public/brand/makethis1-white-v1.png");
 
 const OG_COPY: Record<string, { kicker?: string; lines: [string, string?] }> = {
-    "lawfirm-marketing": { kicker: "서비스", lines: ["법무법인 마케팅,", "한 팀에서."] },
+    "lawfirm-marketing": { kicker: "업무분야", lines: ["변호사와 전문직을 위한", "마케팅 업무분야"] },
+    "lawyer-ads": { kicker: "변호사 광고", lines: ["변호사 광고 방법과", "비용 알아보기"] },
+    "law-firm-ads": { kicker: "법무법인 광고", lines: ["분야별 광고 운영과", "지점별 예산 배분"] },
     "naver-ads": { kicker: "광고 운영", lines: ["상담을 기준으로", "광고합니다."] },
     "lawfirm-seo": { kicker: "검색 노출", lines: ["검색에서", "찾기 쉽게."] },
     geo: { kicker: "AI 검색", lines: ["AI가", "읽기 쉽게."] },

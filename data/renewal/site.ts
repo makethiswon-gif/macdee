@@ -86,9 +86,12 @@ export interface NavItem {
 
 export const NAV: NavItem[] = [
     {
-        label: "서비스",
+        label: "업무분야",
         href: "/lawfirm-marketing",
         children: [
+            { label: "업무분야 전체", href: "/lawfirm-marketing", desc: "업종과 업무별로 찾기" },
+            { label: "변호사 광고", href: "/lawfirm-marketing/lawyer-ads", desc: "개인 브랜딩 · 첫 상담" },
+            { label: "법무법인 광고", href: "/lawfirm-marketing/law-firm-ads", desc: "분야별 · 지점별 광고 운영" },
             { label: "광고 운영", href: "/naver-ads", desc: "네이버 · 구글 광고" },
             { label: "검색 노출", href: "/lawfirm-seo", desc: "홈페이지와 글을 검색에 맞게" },
             { label: "AI 검색", href: "/geo", desc: "AI가 읽는 로펌 정보 정리" },

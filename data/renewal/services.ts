@@ -8,13 +8,15 @@
 //  - 아직 확정되지 않은 정책(계약 조건·검수 절차·SLA)을 확정된 것처럼 쓰지 않는다
 //  - 실적 수치를 지어내지 않는다
 
+import type { originalSlugs } from "./directory";
+
 export interface ServiceFaq {
     q: string;
     a: string;
 }
 
 export interface ServiceContent {
-    slug: string;
+    slug: typeof originalSlugs[number];
     en: string;
     name: string;
     /** 브라우저 탭·검색 결과용 */
@@ -371,4 +373,4 @@ export function getService(slug: string): ServiceContent | undefined {
 }
 
 /** 페이지 하단 "최종 업데이트" 표기용. 실제로 손볼 때 같이 고친다. */
-export const SERVICES_UPDATED_AT = "2026-09-07";
+export const SERVICES_UPDATED_AT = "2026-12-24";

@@ -1,26 +1,16 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import ServiceDirectory from "@/components/renewal/ServiceDirectory";
+import { directory, topicHref, HUB } from "@/data/renewal/directory";
 import { Container, Section, SectionHeader, Eyebrow, Button } from "@/components/renewal/primitives";
 import Reveal from "@/components/renewal/Reveal";
-import { SERVICES, SYSTEM_STEPS, PRIMARY_CTA, path, absUrl, ogImage } from "@/data/renewal/site";
+import { SYSTEM_STEPS, PRIMARY_CTA, path, absUrl, ogImage } from "@/data/renewal/site";
 import { breadcrumbJsonLd, graph, organizationId } from "@/lib/renewal/schema";
 import { renewalRobots } from "../flags";
 import RelatedInsights from "@/components/renewal/RelatedInsights";
 
-// WHAT WE DO 허브 — 한 팀이 실제로 하는 일의 전체 문서.
-//
-// 홈 서비스 섹션(01~06)이 목차라면, 이 페이지는 본문이다: 영역별 전체 품목과
-// 운영 철학, 콘텐츠 확장 구조, 데이터 연결 범위, AI 원칙, Client Portal 로드맵.
-//
-// §42 가드레일:
-//  - "AI 검색 노출·추천 보장" 류 표현 금지 — 오히려 안 쓴다는 사실을 명시한다.
-//  - 자료 공유는 통합 상품에 포함. 통합 현황·승인 화면 확장은 여전히 구상 중이다.
-//  - 수임·매출 연결은 "로펌이 제공한 범위 안에서" 를 항상 붙인다.
-
-const URL = absUrl("/lawfirm-marketing");
-const TITLE = "법무법인·로펌 마케팅 서비스와 운영 범위 | 메이크디스원";
-const DESC =
-    "법무법인 마케팅을 어디까지 맡길 수 있을까요? 변호사 블로그, 네이버·구글 광고, SEO·AI 검색, 홈페이지, 상담 분석의 업무 범위와 연결 방식을 확인하세요.";
+const URL = absUrl(HUB);
+const TITLE = "법무법인 마케팅과 전문직 마케팅 업무분야 | 메이크디스원";
+const DESC = "변호사 광고, 법무법인 광고, 블로그·홈페이지 제작과 검색광고, 전문직별 마케팅 업무를 찾아보세요. 대행 비용과 상담 분석 방식도 함께 확인할 수 있습니다.";
 
 export const metadata: Metadata = {
     title: { absolute: TITLE },
@@ -44,125 +34,19 @@ const jsonLd = graph(
     {
         "@type": "ItemList",
         "@id": `${URL}#services`,
-        // 화면에 보이는 6개 서비스 영역과 같은 이름·순서·링크를 쓴다.
-        itemListElement: SERVICES.map((s, i) => ({
+        itemListElement: directory.map((s, i) => ({
             "@type": "ListItem",
             position: i + 1,
-            name: s.ko,
-            url: absUrl(s.href),
+            name: s.name,
+            url: absUrl(topicHref(s)),
         })),
     },
     breadcrumbJsonLd([
         { name: "홈", path: "/" },
-        { name: "로펌 통합 마케팅", path: "/lawfirm-marketing" },
+        { name: "마케팅 업무분야", path: HUB },
     ])
 );
 
-/* ═══════════════ 서비스 영역 상세 ═══════════════ */
-
-interface Area {
-    no: string;
-    en: string;
-    href: string;
-    title: string;
-    desc?: string;
-    items: string[];
-    note?: string;
-}
-
-const AREAS: Area[] = [
-    {
-        no: "01",
-        en: "PAID MEDIA",
-        href: "/naver-ads",
-        title: "광고 운영",
-        items: ["네이버 파워링크", "네이버 광고", "구글 광고", "유튜브 광고", "방문자 대상 재광고", "성과 기준 광고 운영"],
-        note: "향후 법률광고가 가능해지는 새로운 광고 플랫폼도 검토해 추가합니다.",
-    },
-    {
-        no: "02",
-        en: "SEARCH",
-        href: "/lawfirm-seo",
-        title: "검색 노출",
-        items: [
-            "네이버 검색 노출 정비",
-            "구글 검색 노출 정비",
-            "검색을 위한 기술 정비",
-            "지역 검색 정비",
-            "검색 키워드 전략",
-            "주제별 글 묶기",
-            "관련 글 연결",
-            "사이트 구조 최적화",
-        ],
-    },
-    {
-        no: "03",
-        en: "AI SEARCH",
-        href: "/geo",
-        title: "AI 검색",
-        items: [
-            "AI 검색 대응(GEO)",
-            "답변형 검색 대응(AEO)",
-            "로펌·변호사 정보 정리",
-            "ChatGPT 검색 대응",
-            "Gemini 대응",
-            "네이버 AI 검색 대응",
-            "AI가 참고하기 쉬운 글 구조",
-            "자주 묻는 질문·내용 구조화",
-        ],
-        note: "AI가 읽기 쉽게 정리하는 작업이며, 노출·추천을 보장하지 않습니다.",
-    },
-    {
-        no: "04",
-        en: "CONTENT",
-        href: "/lawfirm-blog",
-        title: "블로그·콘텐츠",
-        items: [
-            "네이버 블로그",
-            "전문 법률 콘텐츠",
-            "실제 사건 사례",
-            "판례",
-            "자주 묻는 질문",
-            "법률 안내서",
-            "변호사 브랜딩 콘텐츠",
-            "영상",
-            "쇼츠",
-        ],
-    },
-    {
-        no: "05",
-        en: "WEBSITE",
-        href: "/lawfirm-website",
-        title: "홈페이지",
-        items: [
-            "홈페이지 제작·개편",
-            "사건별 전용 페이지",
-            "사용 편의성 개선",
-            "모바일 최적화",
-            "검색에 맞는 구조",
-            "AI가 읽기 쉬운 구조",
-            "상담 신청 경로 개선",
-            "콘텐츠 지속 업데이트",
-        ],
-    },
-    {
-        no: "06",
-        en: "DATA & CONVERSION",
-        href: "/conversion",
-        title: "상담·수임 분석",
-        note: "수임 데이터는 로펌이 제공한 범위에서만 연결합니다.",
-        items: [
-            "광고별 유입 추적",
-            "전화 · 카카오 · 폼 문의 구분",
-            "유효상담 분석",
-            "사건별 상담 1건당 비용",
-            "수임 데이터 연계",
-            "사건 수임 기록·상담 기록·성공사례 데이터베이스화",
-        ],
-    },
-];
-
-/* ── 콘텐츠 확장: 사건 하나 → 자산 일곱 ── */
 const CONTENT_OUTPUTS = [
     "홈페이지 사례 소개",
     "블로그",
@@ -202,87 +86,7 @@ export default function Page() {
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
             />
 
-            {/* ── HERO ── */}
-            <section className="mt-k-masthead" data-page="services">
-                <Container>
-                    <Reveal>
-                        <Eyebrow>What we do</Eyebrow>
-                    </Reveal>
-                    <Reveal index={1}>
-                        <h1 className="mt-serif mt-h1 mt-7 max-w-[22ch]">
-                            법무법인 마케팅,
-                            <br />
-                            한 팀에서.
-                        </h1>
-                    </Reveal>
-                    <Reveal index={2}>
-                        <p className="mt-body-lg mt-8 max-w-[600px]">
-                            블로그부터 검색광고·홈페이지·상담 분석까지, 로펌에 필요한 업무를 함께 운영합니다.
-                        </p>
-                    </Reveal>
-                </Container>
-            </section>
-
-            {/* ── 영역 상세 — 영역별 전체 품목 ── */}
-            <Section tight>
-                <Container>
-                    <div style={{ borderTop: "1px solid var(--mt-line-strong)" }}>
-                        {AREAS.map((area, i) => (
-                            <Reveal key={area.no} index={i % 2}>
-                                <div
-                                    className="mt-k-area grid grid-cols-1 md:grid-cols-[240px_1fr] gap-x-10 gap-y-4 py-9"
-                                    style={{ borderBottom: "1px solid var(--mt-line)" }}
-                                >
-                                    <div>
-                                        <p className="mt-en mt-num text-[10px] font-medium" style={{ color: "var(--mt-accent)" }}>
-                                            {area.no}
-                                        </p>
-                                        <Link href={path(area.href)} className="group mt-2 inline-flex items-center gap-1.5">
-                                            <span
-                                                className="mt-en text-[13px] font-medium"
-                                                style={{ color: "var(--mt-ink)", letterSpacing: "0.1em" }}
-                                            >
-                                                <span className="mt-underline">{area.en}</span>
-                                            </span>
-                                            <span
-                                                aria-hidden
-                                                className="text-[12px] transition-transform duration-200 group-hover:translate-x-1"
-                                                style={{ color: "var(--mt-gray)" }}
-                                            >
-                                                →
-                                            </span>
-                                        </Link>
-                                        <p className="mt-3 text-[14px] font-medium" style={{ color: "var(--mt-ink)" }}>
-                                            {area.title}
-                                        </p>
-                                    </div>
-
-                                    <div>
-                                        {area.desc && <p className="mt-body mb-4 text-[14px] max-w-[62ch]">{area.desc}</p>}
-                                        <ul className="flex flex-wrap items-center gap-x-2 gap-y-2 text-[13.5px] leading-relaxed">
-                                            {area.items.map((it, j) => (
-                                                <li key={it} className="flex items-center" style={{ color: "var(--mt-charcoal)" }}>
-                                                    {j > 0 && (
-                                                        <span aria-hidden className="mx-2" style={{ color: "var(--mt-line-strong)" }}>
-                                                            ·
-                                                        </span>
-                                                    )}
-                                                    {it}
-                                                </li>
-                                            ))}
-                                        </ul>
-                                        {area.note && (
-                                            <p className="mt-4 text-[12.5px]" style={{ color: "var(--mt-gray)" }}>
-                                                {area.note}
-                                            </p>
-                                        )}
-                                    </div>
-                                </div>
-                            </Reveal>
-                        ))}
-                    </div>
-                </Container>
-            </Section>
+            <ServiceDirectory />
 
             {/* ── 콘텐츠 확장 구조 — 하나의 사건이 일곱 개의 자산이 된다 ── */}
             <Section tight>

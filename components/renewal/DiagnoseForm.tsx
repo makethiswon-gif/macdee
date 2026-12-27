@@ -50,7 +50,7 @@ type State = "idle" | "sending" | "done" | "error";
 // 허니팟 입력칸의 이름. 자동완성·비밀번호 관리자가 의미를 추측할 수 없는 값이어야 한다(company/email/url 등 금지).
 const HONEYPOT_FIELD = "mt_field_x7";
 
-export default function DiagnoseForm() {
+export default function DiagnoseForm({subject}: {subject?: string} = {}) {
     const [state, setState] = useState<State>("idle");
     const [error, setError] = useState("");
     const [channels, setChannels] = useState<string[]>([]);
@@ -62,10 +62,10 @@ export default function DiagnoseForm() {
     // 첫 렌더는 서버와 동일(빈 값) — 마운트 후 쿼리를 읽어 반영한다.
     const [plan, setPlan] = useState("");
     useEffect(() => {
-        const q = new URLSearchParams(window.location.search).get("plan") ?? "";
+        const q = subject ? "" : new URLSearchParams(window.location.search).get("plan") ?? "";
         if (PLAN_LABELS[q]) setPlan(q);
         setReady(true);
-    }, []);
+    }, [subject]);
 
     // Native disclosure has identical SSR/hydrated geometry and works without JS.
 
@@ -85,7 +85,7 @@ export default function DiagnoseForm() {
         delete payload[HONEYPOT_FIELD];
         // The existing API persists `note`, not the separate `plan` field.
         // Keep the chosen offer in the request without changing the API or database.
-        const note = [plan && `[선택 상품] ${PLAN_LABELS[plan]}`, payload.note].filter(Boolean).join("\n\n");
+        const note = [subject && `[문의 업무] ${subject}`, plan && `[선택 상품] ${PLAN_LABELS[plan]}`, payload.note].filter(Boolean).join("\n\n");
 
         try {
             const res = await fetch("/api/renewal/diagnose", {
@@ -148,12 +148,12 @@ export default function DiagnoseForm() {
             {/* 기본 정보 */}
             <fieldset className="pt-10" style={{ borderTop: "1px solid var(--mt-line)" }}>
                 <legend className={legend} style={{ color: "var(--mt-gray)" }}>
-                    01 — 기본 정보
+                    {subject ? "상담 연락처" : "01 — 기본 정보"}
                 </legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     <div>
                         <label className={label} htmlFor="firmName">
-                            로펌 · 법률사무소명 <span style={{ color: "var(--mt-accent)" }}>*</span>
+                            {subject ? "회사 · 사무소명" : "로펌 · 법률사무소명"} <span style={{ color: "var(--mt-accent)" }}>*</span>
                         </label>
                         <input id="firmName" name="firmName" required autoComplete="organization" className={field} />
                     </div>
@@ -175,7 +175,17 @@ export default function DiagnoseForm() {
                         </label>
                         <input id="email" name="email" type="email" inputMode="email" autoComplete="email" className={field} />
                     </div>
-                    <div className="sm:col-span-2">
+                    {subject ? <>
+                        <div className="sm:col-span-2">
+                            <label className={label} htmlFor="siteUrl">홈페이지 또는 블로그 주소 (선택)</label>
+                            <input id="siteUrl" name="siteUrl" inputMode="url" className={field} />
+                        </div>
+                        <div className="sm:col-span-2">
+                            <label className={label} htmlFor="note">궁금한 점 (선택)</label>
+                            <textarea id="note" name="note" rows={3} className={area} aria-describedby="request-hint"/>
+                            <p id="request-hint" className="text-[13px] mt-2">의뢰인 정보, 사건 자료, 계정 비밀번호는 적지 마세요.</p>
+                        </div>
+                    </> : <div className="sm:col-span-2">
                         <label className={label} htmlFor="plan">
                             관심 운영안 <span style={{ color: "var(--mt-gray)" }}>(선택)</span>
                         </label>
@@ -193,14 +203,14 @@ export default function DiagnoseForm() {
                                 </option>
                             ))}
                         </select>
-                    </div>
+                    </div>}
                 </div>
             </fieldset>
 
             {/* 추가 정보(선택) — 모바일에서 접어 초기 길이를 줄인다.
                 hidden 속성은 DOM 에서 제거하지 않으므로, 펼쳐 입력한 뒤 다시 접어도
                 제출 시 FormData 에 그대로 담긴다. 미작성 시에도 기존처럼 제출된다. */}
-            <details>
+            {!subject && <details>
             <summary
                 className="mt-12 w-full flex items-center justify-between gap-4 h-[56px] px-5 text-[14px] font-medium rounded-[2px] transition-colors"
                 style={{ border: "1px solid var(--mt-line-strong)", color: "var(--mt-ink)" }}
@@ -355,7 +365,7 @@ export default function DiagnoseForm() {
                 </div>
             </fieldset>
             </div>
-            </details>
+            </details>}
 
             {error && (
                 <p className="mt-8 text-[13.5px]" style={{ color: "#B4232A" }} role="alert">

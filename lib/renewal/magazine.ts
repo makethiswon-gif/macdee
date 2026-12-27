@@ -70,6 +70,8 @@ export function insightJsonLd(value: unknown): string {
 
 type Topic = { slug: string; label: string; terms: RegExp };
 const TOPICS: Topic[] = [
+    { slug: "lawfirm-marketing/lawyer-ads", label: "변호사 광고", terms: /변호사\s*광고|개업\s*변호사|변호사\s*브랜딩/gi },
+    { slug: "lawfirm-marketing/law-firm-ads", label: "법무법인 광고", terms: /법무법인\s*광고|로펌\s*광고|지점별\s*예산/gi },
     { slug: "lawfirm-marketing", label: "법무법인 통합 마케팅", terms: /법무법인\s*마케팅|로펌\s*마케팅|변호사\s*마케팅|법률\s*마케팅|브랜딩|마케팅\s*전략/gi },
     { slug: "naver-ads", label: "변호사 네이버·구글 광고 운영", terms: /네이버\s*광고|구글\s*광고|키워드\s*광고|검색\s*광고|파워링크|광고비|퍼포먼스|ROAS|CPC/gi },
     { slug: "lawfirm-seo", label: "로펌 SEO · 검색 최적화", terms: /\bSEO\b|검색\s*최적화|검색\s*노출|검색\s*순위|상위\s*노출|제로클릭/gi },

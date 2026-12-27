@@ -1,3 +1,4 @@
+import { guides, topicHref } from "@/data/renewal/directory";
 import { createServiceClient } from "@/lib/supabase/server";
 import { isPublicLawyerSlug, PUBLIC_BLOG_CHANNELS } from "@/lib/public-content";
 import { escapeXml, latestDate, readAllFeedRows, validDate } from "@/lib/seo-feeds";
@@ -43,6 +44,7 @@ export async function loadSitemapGroups(): Promise<Map<string, SitemapGroup>> {
             "/lawfirm-blog", "/lawfirm-website", "/conversion", "/work",
             "/contact", "/consult", "/upgrade",
         ]) add("pages", absUrl(page));
+        for (const topic of guides) add("pages", absUrl(topicHref(topic)));
     } else {
         add("pages", `${SITE_BASE}/makethisone`);
     }

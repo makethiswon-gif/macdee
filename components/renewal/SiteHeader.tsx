@@ -136,7 +136,7 @@ export default function SiteHeader() {
                                                     background: "var(--mt-surface)",
                                                     border: "1px solid var(--mt-line)",
                                                 }}
-                                                className="rounded-[2px] py-2"
+                                                className="rounded-[2px] py-2 max-h-[calc(100dvh-116px)] overflow-y-auto"
                                             >
                                                 {item.children.map((c) => (
                                                     <Link
