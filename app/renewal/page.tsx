@@ -90,9 +90,10 @@ const jsonLd = {
             address: {
                 "@type": "PostalAddress",
                 addressCountry: "KR",
-                addressRegion: "서울특별시",
-                addressLocality: "동대문구",
-                streetAddress: "왕산로5길 13",
+                addressRegion: "경기도",
+                addressLocality: "용인시 기흥구",
+                streetAddress: "한일로21번길 31, B동 201호 (공세동)",
+                postalCode: "17099",
             },
         },
         {

@@ -264,7 +264,7 @@ export default function OfferPay({ code, offer, prices }: { code: string; offer:
                 </div>
 
                 <footer className="pt-8 text-center text-xs" style={{ color: C.gray }}>
-                    메이크디스원 · 대표 김정환 · 사업자등록번호 431-11-01233 · 서울특별시 동대문구 왕산로5길 13
+                    메이크디스원 · 대표 김정환 · 사업자등록번호 431-11-01233 · 경기도 용인시 기흥구 한일로21번길 31, B동 201호 (공세동)
                 </footer>
             </div>
         </main>

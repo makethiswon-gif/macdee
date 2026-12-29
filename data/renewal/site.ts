@@ -791,6 +791,6 @@ export const COMPANY = {
     brand: "MAKETHIS1",
     legalName: "메이크디스원",
     phone: "010-8935-3010",
-    address: "서울특별시 동대문구 왕산로5길 13",
+    address: "경기도 용인시 기흥구 한일로21번길 31, B동 201호 (공세동)",
     site: "https://www.makethis1.com",
 };
