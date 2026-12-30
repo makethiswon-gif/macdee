@@ -25,15 +25,26 @@ const tables = {
     })),
 };
 let failed = false;
-const requestedRanges = [];
+const requestedRanges = [], tags = [], slugFilters = [];
 function query(table) {
     let rows = [...tables[table]], from = 0, to = 249, limit = 250;
+    const sort = [];
     const builder = {
         select() { return this; },
         eq(key, value) { rows = rows.filter(row => row[key] === value); return this; },
+        ilike(key, value) {
+            assert.equal(key, 'lawyers.slug');
+            slugFilters.push(value);
+            rows = rows.filter(row => row.lawyers.slug.toLowerCase() === value);
+            return this;
+        },
         in(key, values) { rows = rows.filter(row => values.includes(row[key])); return this; },
         not(key, operator, value) { rows = rows.filter(row => row[key] !== value); return this; },
-        order(key, options = {}) { rows.sort((a, b) => String(a[key]).localeCompare(String(b[key])) * (options.ascending === false ? -1 : 1)); return this; },
+        order(key, options = {}) {
+            sort.push((a, b) => String(a[key]).localeCompare(String(b[key])) * (options.ascending === false ? -1 : 1));
+            rows.sort((a, b) => sort.reduce((result, compare) => result || compare(a, b), 0));
+            return this;
+        },
         range(a, b) { from = a; to = b; requestedRanges.push([table, a, b]); return this; },
         limit(value) { limit = value; to = value - 1; return this; },
         then(resolve, reject) { return Promise.resolve(failed ? { data: null, error: new Error('fixture outage') } : { data: rows.slice(from, Math.min(to + 1, from + Math.min(limit, 250))), error: null }).then(resolve, reject); },
@@ -48,6 +59,7 @@ Module._load = function(name, parent, isMain) {
     if (name === '@/data/renewal/site') return { SITE_BASE: origin, DEMO_BASE: '', absUrl: route => origin + route };
     if (name === '@/lib/ai-content') return { cleanBody: value => value };
     if (name === 'next/server') return { NextResponse: Response };
+    if (name === 'next/cache') return { unstable_cache(fn, keys, options) { tags.push(...options.tags); return fn; } };
     return originalLoad.call(this, name, parent, isMain);
 };
 Module._extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true }, fileName: file }).outputText, file);
@@ -67,16 +79,46 @@ Module._extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.re
     assert.ok(description.length <= 160 && !description.includes('\n'));
 
     const sitemap = require('../app/sitemap.xml/route.ts');
+    const child = require('../app/sitemaps/[file]/route.ts');
+    const getGroup = file => child.GET(null, { params: Promise.resolve({ file }) });
+    const { guides } = require('../data/renewal/directory.ts');
     const response = await sitemap.GET();
     assert.equal(response.status, 200);
     const xml = await response.text();
     const $ = load(xml, { xmlMode: true });
-    const entries = new Map($('url').toArray().map(node => [$(node).find('loc').text(), $(node).find('lastmod').text()]));
-    assert.equal(entries.size, 14 + 1 + 1 + 1204 + 96);
-    assert.ok(requestedRanges.some(([table, from]) => table === 'contents' && from >= 1000));
+    const index = $('sitemapindex > sitemap').toArray().map(node => [$(node).children('loc').text(), $(node).children('lastmod').text()]);
+    assert.deepEqual(index, [
+        [`${origin}/sitemaps/pages.xml`, ''],
+        [`${origin}/sitemaps/blog-real-firm.xml`, published],
+        [`${origin}/sitemaps/magazine.xml`, published],
+    ]);
+    const entries = new Map();
+    for (const [url] of index) {
+        const file = url.split('/').at(-1);
+        requestedRanges.length = 0;
+        const result = await getGroup(file);
+        assert.equal(result.status, 200, file);
+        assert.doesNotMatch(result.headers.get('Cache-Control'), /s-maxage|stale-while-revalidate/);
+        const group = load(await result.text(), { xmlMode: true });
+        const rows = group('urlset > url').toArray();
+        const counts = { 'pages.xml': 14 + guides.length, 'blog-real-firm.xml': 1205, 'magazine.xml': 97 };
+        assert.equal(rows.length, counts[file], file);
+        assert.deepEqual([...new Set(requestedRanges.map(([table]) => table))], [file === 'magazine.xml' ? 'magazines' : 'contents']);
+        if (file === 'pages.xml') assert.ok(requestedRanges.every(([, , to]) => to < 25), 'Hub dates need only recent rows');
+        if (file === 'blog-real-firm.xml') {
+            assert.ok(requestedRanges.some(([, from]) => from >= 1000));
+            assert.ok(slugFilters.length && slugFilters.every(slug => slug === 'real-firm'));
+            assert.deepEqual(tags, ['lawyer-blog', 'lawyer-blog-list:1', 'lawyer-blog:1']);
+        }
+        for (const node of rows) {
+            const loc = group(node).children('loc').text();
+            assert.ok(!entries.has(loc), `Duplicate URL ${loc}`);
+            entries.set(loc, group(node).children('lastmod').text());
+        }
+    }
     assert.ok(entries.has(`${origin}/blog/real-firm/post-1204`));
     assert.equal(entries.get(`${origin}/blog`), published, '변호사 블로그 목록(/blog) — 가장 최근 블로그 글 날짜');
-    assert.ok(!xml.includes('qa-hidden') && !xml.includes('empty-firm') && !xml.includes('/renewal') && !xml.includes('/admin'));
+    assert.ok([...entries.keys()].every(url => !/qa-hidden|empty-firm|\/renewal|\/admin/.test(url)));
     assert.equal(entries.get(origin), '');
     assert.equal(entries.get(`${origin}/about`), '');
     assert.equal(entries.get(`${origin}/lawfirm-marketing`), '');
@@ -84,6 +126,32 @@ Module._extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.re
     assert.equal(entries.get(`${origin}/magazine`), published);
     assert.ok(entries.has(`${origin}/magazine/${encodeURIComponent('법무법인-마케팅&운영')}`));
     assert.equal(await (await sitemap.GET()).text(), xml, 'requests must not invent new modification dates');
+    requestedRanges.length = 0;
+    for (const file of ['blog-qa-hidden.xml', 'blog-%.xml', 'blog-real_firm.xml', 'pages', 'unknown.xml']) {
+        assert.equal((await getGroup(file)).status, 404, file);
+    }
+    assert.equal(requestedRanges.length, 0, 'Invalid and private groups are rejected before any reads');
+    tags.length = 0;
+    assert.equal((await getGroup('blog-empty-firm.xml')).status, 404);
+    assert.ok(tags.includes('lawyer-blog-hub'), 'First publication clears the cached 404');
+    const first = { ...tables.contents[1], id: 'new', lawyer_id: 3, lawyers: { slug: 'Empty-Firm' }, channel: 'google', slug: null };
+    tables.contents.push(first, { ...first, id: 'draft', status: 'draft' }, { ...first, id: 'social', channel: 'instagram' });
+    const newlyPublished = load(await (await getGroup('blog-empty-firm.xml')).text(), { xmlMode: true });
+    assert.deepEqual(newlyPublished('urlset > url > loc').toArray().map(el => newlyPublished(el).text()),
+        [`${origin}/blog/Empty-Firm`, `${origin}/blog/Empty-Firm/new`]);
+    first.status = 'draft';
+    assert.equal((await getGroup('blog-empty-firm.xml')).status, 404, 'Unpublishing the only public post removes this group');
+    assert.equal(await (await sitemap.GET()).text(), xml);
+
+    const updated = '2026-08-02T00:00:00.000Z';
+    const hidden = Array.from({ length: 30 }, (_, i) => ({ ...tables.contents[0], id: `hidden-${i}`, updated_at: '2026-08-03T00:00:00.000Z' }));
+    const saved = tables.contents;
+    tables.contents = [...hidden, { ...tables.contents[1], updated_at: updated }, tables.contents[2]];
+    const pages = load(await (await getGroup('pages.xml')).text(), { xmlMode: true });
+    assert.equal(pages('url > lastmod').text(), updated, 'Skip entire batches of newer private rows');
+    tables.contents = hidden;
+    assert.ok(!(await (await getGroup('pages.xml')).text()).includes(`${origin}/blog</loc>`), 'No public posts, no blog hub');
+    tables.contents = saved;
 
     const rss = require('../app/rss.xml/route.ts');
     const feedResponse = await rss.GET();
@@ -97,6 +165,7 @@ Module._extensions['.ts'] = (mod, file) => mod._compile(ts.transpileModule(fs.re
 
     failed = true;
     assert.equal((await sitemap.GET()).status, 503);
+    for (const file of ['pages.xml', 'magazine.xml', 'blog-real-firm.xml']) assert.equal((await getGroup(file)).status, 503, file);
     assert.equal((await rss.GET()).status, 503);
-    console.log('PASS SEO feeds: 1,315 URLs beyond DB row cap; canonical URLs; real dates; no empty/private/test URLs; compact metadata; CDATA roundtrip; query failure 503 (no network/DB writes).');
+    console.log(`PASS SEO feeds: sitemap index, ${entries.size} URLs, isolated group reads and cache tags, publication/removal, canonical URLs and real dates, RSS, CDATA, 503 on query failure (no network/DB writes).`);
 })().catch(error => { console.error(error); process.exitCode = 1; });

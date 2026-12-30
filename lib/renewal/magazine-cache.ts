@@ -5,7 +5,10 @@ export function invalidateMagazineCache() {
     try {
         // Route handlers need immediate expiry, not stale-while-revalidate.
         revalidateTag("magazines", { expire: 0 });
-        for (const route of ["/", "/renewal", "/magazine", "/renewal/magazine"]) {
+        for (const route of [
+            "/", "/renewal", "/magazine", "/renewal/magazine",
+            "/sitemap.xml", "/sitemaps/magazine.xml", "/rss.xml",
+        ]) {
             revalidatePath(route);
         }
     } catch (error) {

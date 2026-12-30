@@ -40,7 +40,7 @@ export async function tagLawyerBlogPage(...tags: string[]): Promise<void> {
 
 /**
  * 글·변호사 정보를 바꾼 뒤 부른다(라우트 핸들러 안에서). 다음 방문부터 바로 새 내용이 나가게 한다.
- * - 글 발행·수정·삭제·비공개: lawyerId + postIds → 그 글 페이지, 그 변호사 글 목록, /blog, sitemap.xml, rss.xml
+ * - 글 발행·수정·삭제·비공개: lawyerId + postIds → 그 글, 변호사 글 목록과 XML, /blog, 사이트맵 색인과 pages.xml, RSS
  * - 이름·소개·사진 등 변호사 정보, 글 일괄 변경: whole → 그 변호사의 모든 페이지
  * 실패해도 예외를 던지지 않는다 — 저장은 이미 끝났고, 실패처럼 보이면 다시 누르게 된다.
  */
@@ -58,6 +58,7 @@ export function refreshLawyerBlog({ lawyerId, postIds = [], whole = false }: {
         }
         revalidateTag(lawyerBlogTags.hub, { expire: 0 });
         revalidatePath("/sitemap.xml");
+        revalidatePath("/sitemaps/pages.xml"); // /blog 노출 여부와 마지막 수정일
         revalidatePath("/rss.xml");
     } catch (error) {
         console.error("[LawyerBlog] cache refresh failed:", error);

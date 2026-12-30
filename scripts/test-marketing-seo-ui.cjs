@@ -20,8 +20,16 @@ fs.mkdirSync(output, { recursive: true });
         const $ = load(await response.text());
         $('main a[href]').each((_, el) => { const href = $(el).attr('href'); if (/^\/magazine\/[^/?]+$/.test(href)) articles.add(decodeURI(href)); });
     }
-    const sitemap = load(await (await fetch(origin + '/sitemap.xml')).text(), { xmlMode: true });
-    const expected = sitemap('url loc').toArray().map(el => new URL(sitemap(el).text()).pathname).filter(url => url.startsWith('/magazine/')).map(decodeURI);
+    const indexResponse = await fetch(origin + '/sitemap.xml');
+    assert.equal(indexResponse.status, 200);
+    const index = load(await indexResponse.text(), { xmlMode: true });
+    const magazinePath = '/sitemaps/magazine.xml';
+    assert.ok(index('sitemapindex > sitemap > loc').toArray().some(el => index(el).text() === 'https://www.makethis1.com' + magazinePath));
+    const magazineResponse = await fetch(origin + magazinePath);
+    assert.equal(magazineResponse.status, 200);
+    const sitemap = load(await magazineResponse.text(), { xmlMode: true });
+    const expected = sitemap('urlset > url > loc').toArray().map(el => new URL(sitemap(el).text()).pathname).filter(url => url.startsWith('/magazine/')).map(decodeURI);
+    assert.ok(expected.length > 0, 'Magazine sitemap must include articles');
     assert.deepEqual([...articles].sort(), [...expected].sort(), 'Every published article must be reachable through archive links');
     const serviceHtml = load(await (await fetch(origin + '/lawfirm-seo')).text());
     const related = serviceHtml('[data-related-insights] a').toArray().map(el => serviceHtml(el).attr('href'));

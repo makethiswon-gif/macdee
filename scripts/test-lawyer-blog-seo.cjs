@@ -316,6 +316,7 @@ const clientProps = (element) => find(element, (node) => typeof node.type === 'f
         ['tag', `lawyer-blog-post:${uuid(1)}`, { expire: 0 }],
         ['tag', 'lawyer-blog-hub', { expire: 0 }],
         ['path', '/sitemap.xml'],
+        ['path', '/sitemaps/pages.xml'],
         ['path', '/rss.xml'],
     ], '글 하나: 그 글·그 변호사 목록·/blog·사이트맵·RSS 를 바로 만료');
     reset();
@@ -362,7 +363,7 @@ const clientProps = (element) => find(element, (node) => typeof node.type === 'f
     assert.match(read('data/renewal/services.ts'), /showcase: \{ label: "운영 중인 변호사 블로그 보기", href: "\/blog" \}/, '/lawfirm-blog 에서 /blog 로');
     assert.match(read('components/renewal/ServicePage.tsx'), /service\.showcase &&/);
     assert.match(read('app/blog/[slug]/BlogPageClient.tsx'), /const pageHref = \(page: number\) => `\/blog\/\$\{lawyer\.slug\}\$\{page > 1 \? `\?page=\$\{page\}` : ""\}`;/, '쪽 링크는 블로그 주소 기준 절대 경로');
-    assert.match(read('app/sitemap.xml/route.ts'), /add\(`\$\{SITE_BASE\}\/blog`/, '사이트맵에 /blog');
+    assert.match(read('lib/sitemap-groups.ts'), /add\(pages, `\$\{SITE_BASE\}\/blog`/, '사이트맵에 /blog');
 
     console.error = originalError;
     console.log('PASS: lawyer blog 404 only when truly missing (DB failure throws, never cached as 404) with retry/pause/timeouts; ISR 1h with ID tags (post/list/lawyer/hub) and immediate refresh from every writer; ?page=N rewritten to a cached path with self canonical; old slugs (title changed) 301 to the current slug by the 6-char ID suffix (overlap/none/unpublished/other lawyer → 404, lookup failure throws); neighbour links; /blog hub lists public lawyers with posts by region/field; sitemap/footer/lawfirm-blog links');

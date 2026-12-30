@@ -100,7 +100,8 @@ const request = (method, payload) => new Request('http://fixture.invalid/api/adm
 const reset = () => { changes.length = 0; calls.length = 0; dbFailure = false; cacheFailure = false; modelFailure = false; adminAllowed = true; };
 function assertInvalidated(label) {
     assert.deepEqual(changes.filter(entry => entry[0] === 'tag'), [['tag', 'magazines', { expire: 0 }]], label);
-    assert.deepEqual(changes.filter(entry => entry[0] === 'path').map(entry => entry[1]).sort(), ['/', '/magazine', '/renewal', '/renewal/magazine'].sort(), label);
+    assert.deepEqual(changes.filter(entry => entry[0] === 'path').map(entry => entry[1]).sort(),
+        ['/', '/magazine', '/renewal', '/renewal/magazine', '/sitemap.xml', '/sitemaps/magazine.xml', '/rss.xml'].sort(), label);
 }
 function findComponent(element, name) {
     if (!element || typeof element !== 'object') return undefined;
@@ -110,7 +111,7 @@ function findComponent(element, name) {
 
 (async () => {
     const crons = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8')).crons;
-    assert.equal(crons.length, 3, 'Existing cron set is preserved');
+    assert.equal(crons.filter(job => job.path === '/api/cron/daily-magazine').length, 1, 'Magazine publishes on a single schedule');
     assert.equal(crons.find(job => job.path === '/api/cron/daily-magazine').schedule, '0 1 * * 1', 'Magazine publishes Mondays 10:00 KST');
     assert.equal(crons.find(job => job.path === '/api/cron/recurring-billing').schedule, '0 0 * * *', 'Billing cadence unchanged');
     assert.equal(crons.find(job => job.path === '/api/cron/client-consulting').schedule, '0 0 1 * *', 'Consulting cadence unchanged');
@@ -122,13 +123,14 @@ function findComponent(element, name) {
     assert.ok(logs.length > 0, 'Cache failure is observable');
 
     const Home = require('../app/renewal/page.tsx').default;
-    let insight = findComponent(await Home(), 'InsightEdition');
-    assert.deepEqual(insight.props.items, catalogue.slice(0, 3), 'Home uses the latest three catalogue rows, in order');
-    assert.equal(insight.props.total, 5);
+    const homeInsights = async () => findComponent(await Home(), '@/components/renewal/home/scroll/HomeScroll').props;
+    const insight = await homeInsights();
+    assert.deepEqual(insight.insights, catalogue.slice(0, 3), 'Home uses the latest three catalogue rows, in order');
+    assert.equal(insight.total, 5);
     catalogue = catalogue.slice(0, 1);
-    insight = findComponent(await Home(), 'InsightEdition'); assert.equal(insight.props.items.length, 1, 'Fewer than three real articles are safe');
+    assert.equal((await homeInsights()).insights.length, 1, 'Fewer than three real articles are safe');
     catalogueFailure = true;
-    insight = findComponent(await Home(), 'InsightEdition'); assert.deepEqual(insight.props.items, [], 'DB outage must not crash the homepage');
+    assert.deepEqual((await homeInsights()).insights, [], 'DB outage must not crash the homepage');
     catalogueFailure = false;
 
     const admin = require('../app/api/admin/magazines/route.ts');

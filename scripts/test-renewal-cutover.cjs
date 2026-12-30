@@ -62,9 +62,17 @@ let browser;
     for(const [from,to,status] of [['/renewal','/',301],['/renewal/upgrade','/upgrade',301],['/renewal/diagnose?plan=growth','/consult?plan=growth',301],['/renewal/about','/about',301],['/renewal/naver-ads','/naver-ads',301],['/renewal/og.png','/og.png',301],['/renewal/concepts/kinetic','/',301],['/makethisone','/',301],['/makethisone/index.html','/',301],['/insights','/magazine',301],['/services','/lawfirm-marketing',301],['/portfolio','/work',301],['/?mode=login','/login',308],['/member/login','/login',308],['/mypage','/dashboard',308]]) {
         const res=await get(from,{redirect:'manual'}); assert.equal(res.status,status,from);const location=new URL(res.headers.get('location'),origin);const expected=new URL(to,origin);assert.equal(location.pathname,expected.pathname,from);for(const [key,value] of expected.searchParams)assert.equal(location.searchParams.get(key),value);report.redirects.push({from,to:location.pathname+location.search,status});
     }
-    const sitemap=await(await get('/sitemap.xml')).text();
-    for(const route of ['/upgrade','/consult','/naver-ads','/lawfirm-seo','/geo','/lawfirm-blog','/lawfirm-website','/conversion','/work','/contact']) assert.ok(sitemap.includes('https://www.makethis1.com'+route+'</loc>'), 'sitemap '+route);
-    assert.ok(!sitemap.includes('/renewal')&&!sitemap.includes('/makethisone'));
+    const indexResponse = await get('/sitemap.xml');
+    assert.equal(indexResponse.status, 200);
+    const index = load(await indexResponse.text(), { xmlMode: true });
+    const groups = index('sitemapindex > sitemap > loc').toArray().map(el => index(el).text());
+    for (const group of ['/sitemaps/pages.xml', '/sitemaps/magazine.xml']) assert.ok(groups.includes('https://www.makethis1.com' + group), 'sitemap index ' + group);
+    const pagesResponse = await get('/sitemaps/pages.xml');
+    assert.equal(pagesResponse.status, 200);
+    const sitemap = load(await pagesResponse.text(), { xmlMode: true });
+    const urls = sitemap('urlset > url > loc').toArray().map(el => sitemap(el).text());
+    for(const route of ['/upgrade','/consult','/naver-ads','/lawfirm-seo','/geo','/lawfirm-blog','/lawfirm-website','/conversion','/work','/contact']) assert.ok(urls.includes('https://www.makethis1.com'+route), 'sitemap '+route);
+    assert.ok(!urls.some(url => url.includes('/renewal') || url.includes('/makethisone')));
     // Archive pages now contain distinct older articles and must be indexable with self canonicals.
     const archivePage2=load(await(await get('/magazine?page=2')).text());assert.ok(!/noindex/.test(archivePage2('meta[name=robots]').attr('content')||''));assert.equal(archivePage2('link[rel=canonical]').attr('href'),'https://www.makethis1.com/magazine?page=2');
     const llms=await(await get('/llms.txt')).text();assert.ok(llms.startsWith('# MAKETHIS1')&&llms.includes('월 250만원')&&llms.includes('월 500만원')&&!llms.includes('대표: 김정환'));
