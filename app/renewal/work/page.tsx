@@ -8,19 +8,30 @@ import { PROOF_STATS, PRIMARY_CTA, path, absUrl, ogImage } from "@/data/renewal/
 import { breadcrumbJsonLd, graph, organizationId } from "@/lib/renewal/schema";
 import { renewalRobots } from "../flags";
 
-// Work.
-//
-// ⚠️ 확인된 성과 수치가 없으면 사례를 만들지 않는다(§42). CASES 는 지금 비어 있고,
-//    그 사실을 숨기지 않는다.
-// 다만 페이지의 중심은 "사례가 없다는 사과"가 아니라 "검증 가능한 근거"다.
-//    공표 수치(20+/100+/7년+)와 실제 고객 목록을 먼저 보여주고,
-//    공개 사례는 고객사 동의 범위에서 순차 공개한다는 원칙을 짧게 밝힌다.
-//    경쟁사 사례를 일반화해 깎아내리지 않는다.
+// 확인된 성과 수치가 없으면 사례를 만들지 않는다(§42).
+// 사례의 순서가 바뀌어도 같은 업무 안내로 연결되도록 공개 사례 ID를 사용한다.
+const CASE_LINKS = {
+    "honam-01": (
+        <ArrowLink className="mt-5" href={path("/lawfirm-marketing/law-firm-ads")}>
+            법무법인 광고 예산을 지점별로 나누는 법
+        </ArrowLink>
+    ),
+    "seoul-family-02": (
+        <ArrowLink className="mt-5" href={path("/lawfirm-marketing/lawyer-ads")}>
+            변호사 광고를 첫 상담으로 연결하는 법
+        </ArrowLink>
+    ),
+    "seoul-general-03": (
+        <ArrowLink className="mt-5" href={path("/lawfirm-marketing/youtube")}>
+            상담 질문으로 유튜브 영상을 기획하는 법
+        </ArrowLink>
+    ),
+};
 
 const URL = absUrl("/work");
 const TITLE = "로펌 마케팅 운영 사례 · 고객사 | 메이크디스원";
 const DESC =
-    "메이크디스원이 함께한 로펌들의 성장 기록. 측정된 수치가 확인된 사례부터 순차적으로 등록합니다.";
+    "종합 로펌과 가사·상속 법률사무소가 블로그, 홈페이지, 유튜브를 어떻게 운영했는지 사례별로 살펴보고 우리 로펌에 필요한 업무와 월 마케팅 비용을 확인하세요.";
 
 export const metadata: Metadata = {
     title: { absolute: TITLE },
@@ -56,7 +67,7 @@ export default function Page() {
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
             />
-<section className="mt-k-masthead" data-page="work">
+            <section className="mt-k-masthead" data-page="work">
                 <Container>
                     <Reveal>
                         <Eyebrow>Work</Eyebrow>
@@ -114,7 +125,29 @@ export default function Page() {
             </Section>
 
             {hasCases ? (
-                <CaseStudies cases={CASES} showAllLink={false} />
+                <>
+                    <CaseStudies cases={CASES} caseLinks={CASE_LINKS} showAllLink={false} />
+                    <Section dark tight aria-labelledby="work-consult-title">
+                        <Container className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+                            <div>
+                                <h2 id="work-consult-title" className="mt-h2 text-balance">
+                                    어떤 분야의 상담을 늘리고 싶으신가요?
+                                </h2>
+                                <p className="mt-body mt-5">
+                                    주력 사건 분야와 지금 운영 중인 광고나 블로그를 알려주세요.
+                                </p>
+                            </div>
+                            <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-8">
+                                <Button href={path(PRIMARY_CTA.href)}>
+                                    {PRIMARY_CTA.label} 신청하기 <span aria-hidden>→</span>
+                                </Button>
+                                <ArrowLink className="self-center" href={path("/lawfirm-marketing/cost")}>
+                                    월 마케팅 비용 계산하기
+                                </ArrowLink>
+                            </div>
+                        </Container>
+                    </Section>
+                </>
             ) : (
                 <Section tight>
                     <Container>

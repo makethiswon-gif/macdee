@@ -29,11 +29,14 @@ function CaseReveal({ children, homeMotion, index = 0, as = "div", className = "
 
 export default function CaseStudies({
     cases,
+    caseLinks,
     growthLimit = Infinity,
     showAllLink = true,
     homeMotion = false,
 }: {
     cases: CaseStudy[];
+    /** /work에서만 사례별로 관련 업무 안내를 연결한다. */
+    caseLinks?: Record<string, ReactNode>;
     /** "전체 사례 보기" 링크 — /work 자신에서는 자기 자신으로 가는 링크가 되므로 끈다 */
     showAllLink?: boolean;
     /** Growth Path 타임라인을 앞에서 몇 개 사례까지 펼칠지 — 홈은 1(길이 관리), /work 는 전부 */
@@ -186,6 +189,8 @@ export default function CaseStudies({
                                         {c.note}
                                     </p>
                                 )}
+
+                                {caseLinks?.[c.id]}
                             </article>
                         </CaseReveal>
                     ))}
