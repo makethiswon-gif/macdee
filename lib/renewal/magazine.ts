@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
 import { directory, topicHref, type TopicSlug } from "@/data/renewal/directory";
+import { insightLinks } from "@/data/renewal/insight-links";
 import { path, SITE_BASE } from "@/data/renewal/site";
 import { cleanExcerpt, displayAuthor } from "@/lib/renewal/magazine-display";
 import { queryDeadline, readPublished } from "@/lib/renewal/magazine-read";
@@ -69,17 +70,17 @@ export function insightJsonLd(value: unknown): string {
     return JSON.stringify(value).replace(/</g, "\\u003c");
 }
 
-type Topic = { slug: string; label: string; terms: RegExp };
+type Topic = { slug: string; label: string; terms: RegExp; picks?: readonly string[] };
 // Match specific work by title and tags. A broad word in an excerpt alone
 // is not enough to recommend an article or a professional service.
 const serviceTerms: Record<TopicSlug, RegExp> = {
     "lawyer-ads": /변호사\s*광고|변호사\s*온라인\s*홍보|법률사무소\s*광고/gi,
     "law-firm-ads": /법무법인\s*광고|로펌\s*광고|지점별\s*예산|분야별\s*광고/gi,
-    cost: /마케팅\s*(비용|가격|견적|예산)|광고\s*대행료|마케팅\s*대행료|광고비\s*책정/gi,
+    cost: /마케팅\s*(비용|가격|견적|예산)|광고\s*(비용|견적|예산|대행료|수수료)|마케팅\s*대행료|광고비\s*(책정|배분|계산)/gi,
     agency: /(마케팅|광고)\s*(업체|회사|대행사)|대행사\s*(비교|선정)/gi,
     opening: /개업\s*변호사|변호사\s*개업|법률사무소\s*개업|신규\s*로펌/gi,
     brand: /퍼스널\s*브랜딩|변호사\s*(프로필|브랜딩)|로펌\s*브랜딩/gi,
-    handover: /대행사\s*(변경|교체|이전)|계정\s*이관|마케팅\s*인수인계/gi,
+    handover: /대행사(를)?\s*(변경|교체|이전|바꿀|바꾸)|계정\s*이관|마케팅\s*인수인계/gi,
     place: /플레이스|지도\s*검색|구글\s*지도|지역\s*검색/gi,
     "naver-ads": /네이버\s*(검색\s*)?광고|파워링크|네이버\s*키워드/gi,
     "google-ads": /구글\s*(검색\s*)?(광고|애즈)|Google\s*Ads/gi,
@@ -103,7 +104,10 @@ const serviceTerms: Record<TopicSlug, RegExp> = {
 };
 const TOPICS: Topic[] = [
     { slug: "lawfirm-marketing", label: "법무법인 통합 마케팅", terms: /법무법인\s*마케팅|로펌\s*마케팅|변호사\s*마케팅|법률\s*마케팅|브랜딩|마케팅\s*전략/gi },
-    ...directory.map(item => ({slug: topicHref(item).slice(1), label: item.name, terms: serviceTerms[item.slug]})),
+    ...directory.map(item => ({
+        slug: topicHref(item).slice(1), label: item.name, terms: serviceTerms[item.slug],
+        picks: insightLinks[item.slug],
+    })),
 ];
 
 function topicScore(item: Pick<InsightItem, "title" | "tags" | "excerpt">, topic: Topic) {
@@ -116,17 +120,30 @@ function topicScore(item: Pick<InsightItem, "title" | "tags" | "excerpt">, topic
 // articles explain buying decisions without relying on expired pricing or forecasts.
 const MARKETING_STARTER_SLUGS = ["125402348", "26243995", "13069827"];
 
+type ArticleTopic = Pick<InsightItem, "slug" | "title" | "tags" | "excerpt">;
+
+// 양쪽에서 같은 매칭 규칙을 쓴다. 편집자가 짝지은 글을 우선하고 나머지는 주제 점수순.
+function matchedTopics(item: ArticleTopic) {
+    return TOPICS.filter(topic => topic.slug !== "lawfirm-marketing")
+        .map(topic => ({ topic, score: topicScore(item, topic), selected: !!topic.picks?.includes(item.slug) }))
+        .filter(row => row.selected || row.score >= 3)
+        .sort((a, b) => Number(b.selected) - Number(a.selected) || b.score - a.score)
+        .slice(0, 2);
+}
+
 export async function getRelatedInsights(serviceSlug: string, limit = 3): Promise<InsightItem[]> {
     const topic = TOPICS.find((entry) => entry.slug === serviceSlug);
     if (!topic) return [];
     try {
         const catalogue = await getInsightCatalogue();
-        const featured = serviceSlug === "lawfirm-marketing"
-            ? MARKETING_STARTER_SLUGS.flatMap(slug => catalogue.filter(item => item.slug === slug))
-            : [];
+        const hub = serviceSlug === "lawfirm-marketing";
+        const picks = hub ? MARKETING_STARTER_SLUGS : topic.picks ?? [];
+        const featured = picks.flatMap(slug => catalogue.filter(item => item.slug === slug));
+        if (featured.length >= limit) return featured.slice(0, limit);
         const ranked = catalogue
-            .map((item) => ({ item, score: topicScore(item, topic) }))
-            .filter(({ item, score }) => score >= 3 && !featured.some(article => article.slug === item.slug))
+            .filter(item => !picks.includes(item.slug))
+            .map(item => ({ item, score: topicScore(item, topic) }))
+            .filter(({ item, score }) => score >= 3 && (hub || matchedTopics(item).some(row => row.topic === topic)))
             .sort((a, b) => b.score - a.score)
             .map(({ item }) => item);
         return [...featured, ...ranked].slice(0, limit);
@@ -135,11 +152,21 @@ export async function getRelatedInsights(serviceSlug: string, limit = 3): Promis
     }
 }
 
-export function getInsightServices(item: Pick<InsightItem, "title" | "tags" | "excerpt">) {
-    return TOPICS.filter((topic) => topic.slug !== "lawfirm-marketing")
-        .map((topic) => ({ ...topic, score: topicScore(item, topic) }))
-        .filter(({ score }) => score >= 3)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 2)
-        .map(({ slug, label }) => ({ href: path(`/${slug}`), label }));
+export function getInsightServices(item: ArticleTopic) {
+    return matchedTopics(item).map(({ topic }) => ({ href: path(`/${topic.slug}`), label: topic.label }));
+}
+
+// 카테고리 최신 글만 반복하지 않고, 같은 업무를 다루는 글을 먼저 보여준다.
+export function relatedReading(item: ArticleTopic & Pick<InsightItem, "id" | "category">, catalogue: InsightItem[]) {
+    const subjects = new Set(matchedTopics(item).map(row => row.topic.slug));
+    return catalogue
+        .filter(other => other.id !== item.id && other.slug !== item.slug)
+        .map(other => ({
+            other,
+            shared: matchedTopics(other).filter(row => subjects.has(row.topic.slug)).length,
+            sameCategory: Number(other.category === item.category),
+        }))
+        .sort((a, b) => b.shared - a.shared || b.sameCategory - a.sameCategory)
+        .slice(0, 3)
+        .map(row => row.other);
 }

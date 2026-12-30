@@ -257,7 +257,7 @@ export function serviceJsonLd(service: ServiceContent, url: string) {
                 serviceType: service.h1,
                 description: service.definition,
                 url,
-                provider: { "@type": "Organization", "@id": organizationId(), name: COMPANY.brand, url: COMPANY.site },
+                provider: { "@type": "Organization", "@id": organizationId(), name: COMPANY.brand, legalName: COMPANY.legalName, url: COMPANY.site },
                 areaServed: { "@type": "Country", name: "대한민국" },
             },
             {

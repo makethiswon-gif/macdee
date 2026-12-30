@@ -31,7 +31,7 @@ export async function generateMetadata({params}: Props): Promise<Metadata> {
     return {
         title: {absolute: title}, description: guide.description, keywords: null,
         alternates: {canonical: url},
-        openGraph: {title, description: guide.description, url, type: "website", siteName: COMPANY.legalName, locale: "ko_KR", images:[image]},
+        openGraph: {title, description: guide.description, url, type: "website", siteName: COMPANY.brand, locale: "ko_KR", images:[image]},
         twitter: {card: "summary_large_image", title, description: guide.description, images: [image.url]},
     };
 }
@@ -46,7 +46,7 @@ export default async function Page({params}: Props) {
         inLanguage: "ko-KR", isPartOf: { "@id": absUrl(HUB) + "#webpage" }, mainEntity: { "@id": url + "#service" },
     }, {
         "@type": "Service", "@id": url + "#service", name: topic.name, url,
-        description: guide.description, serviceType: topic.name, provider: { "@id": organizationId(), "@type": "Organization", name: COMPANY.legalName, url: COMPANY.site },
+        description: guide.description, serviceType: topic.name, provider: { "@id": organizationId(), "@type": "Organization", name: COMPANY.brand, legalName: COMPANY.legalName, url: COMPANY.site },
     }, {
         "@type": "FAQPage", "@id": url + "#faq",
         mainEntity: faq.map(([name, text]) => ({ "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text } })),

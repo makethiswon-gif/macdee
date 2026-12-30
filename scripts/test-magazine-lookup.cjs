@@ -101,6 +101,28 @@ const isNotFound = (e) => e instanceof Error && e.message === 'NEXT_NOT_FOUND';
     assert.ok(!relatedSlugs.includes(SLUG), '자기 자신은 관련 글에 없다');
     assert.deepEqual(relatedSlugs.filter((x) => x.startsWith('other-')), ['other-1', 'other-3', 'other-2'], '같은 카테고리 먼저, 부족하면 최신순으로 3편');
 
+    const { insightLinks, archiveDescriptions } = require('../data/renewal/insight-links.ts');
+    const { directory, topicHref } = require('../data/renewal/directory.ts');
+    const { getInsightServices, getRelatedInsights, relatedReading } = require('../lib/renewal/magazine.ts');
+    for (const [key, picks] of Object.entries(insightLinks)) {
+        const topic = directory.find(entry => entry.slug === key);
+        assert.ok(topic && picks.length <= 3 && new Set(picks).size === picks.length);
+        for (const slug of picks) {
+            const links = getInsightServices({ ...ARTICLE, slug }).map(v => v.href);
+            assert.ok(links.includes(topicHref(topic)), '업무에서 추천한 글은 같은 업무로 연결 ' + key);
+            assert.ok(links.length <= 2 && new Set(links).size === links.length);
+        }
+    }
+    assert.deepEqual(await getRelatedInsights('lawfirm-marketing/law-firm-ads'), [], '발행 목록에서 빠진 글은 노출하지 않는다');
+    const paired = { ...ARTICLE, id: 'pair', slug: '13516167' };
+    const firm = { ...ARTICLE, id: 'firm', slug: insightLinks['law-firm-ads'][1] };
+    assert.equal(relatedReading(paired, [paired, ...OTHERS, firm])[0].slug, firm.slug);
+    db.article = paired;
+    const metaParams = { params: Promise.resolve({ slug: paired.slug }) };
+    assert.equal((await page.generateMetadata(metaParams)).description, archiveDescriptions[paired.slug]);
+    db.article = { ...paired, meta_description: '편집자가 직접 쓴 설명' };
+    assert.equal((await page.generateMetadata(metaParams)).description, db.article.meta_description);
+
     reset(); db.article = null;
     await assert.rejects(page.default(params), isNotFound, '정말 없는 글은 404');
     assert.equal(db.articleCalls, 1);
