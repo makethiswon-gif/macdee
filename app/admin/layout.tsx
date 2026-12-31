@@ -26,6 +26,7 @@ import {
     Stethoscope,
     Bot,
     Newspaper,
+    Scale,
 } from "lucide-react";
 
 const ADMIN_NAV = [
@@ -48,6 +49,7 @@ const ADMIN_NAV = [
     { href: "/admin/macdee-autopost", label: "맥디 자동 발행", icon: Bot },
     { href: "/admin/stock-news", label: "맥디 주식 뉴스 승인", icon: Newspaper },
     { href: "/admin/blog-settings", label: "블로그 발행 설정", icon: Settings },
+    { href: "/admin/jeongeum-cases", label: "정음 성공사례", icon: Scale },
     { href: "/admin/diagnose-leads", label: "무료 진단 리드", icon: Stethoscope },
     { href: "/admin/seo-titles", label: "SEO 제목 일괄수정", icon: Search },
 ];
@@ -59,7 +61,7 @@ export default function AdminLayout({
 }) {
     const pathname = usePathname();
     const isImageStudio = pathname === "/admin/blog-images" || pathname === "/admin/lawyer-studio";
-    const compactMobileNav = isImageStudio || pathname === "/admin/client-strategy" || pathname === "/admin/blog-publish" || pathname === "/admin/blog-strengths" || pathname === "/admin/stock-news";
+    const compactMobileNav = isImageStudio || pathname === "/admin/jeongeum-cases" || pathname === "/admin/client-strategy" || pathname === "/admin/blog-publish" || pathname === "/admin/blog-strengths" || pathname === "/admin/stock-news";
     const router = useRouter();
     const [authenticated, setAuthenticated] = useState<boolean | null>(null);
 
