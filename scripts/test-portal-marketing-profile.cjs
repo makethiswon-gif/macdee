@@ -19,7 +19,10 @@ const firmB = '00000000-0000-4000-8000-000000000002';
 
 const profile = schema.validateMarketingProfile({ website_url: ' https://law.example ', naver_place_url: ' https://naver.me/place ' });
 assert.deepEqual(profile, { website_url: 'https://law.example', naver_place_url: 'https://naver.me/place' });
-for (const bad of [null, [], { unknown: 'x' }, { website_url: 'javascript:alert(1)' }, { website_url: 'ftp://law.example' }, { ftp_host: 'x'.repeat(2001) }]) assert.throws(() => schema.validateMarketingProfile(bad));
+assert.deepEqual(schema.validateMarketingProfile({ naver_blog_url: ' blog.naver.com/sample ', website_url: 'http://law.example/a?b=1', threads_url: '' }), { naver_blog_url: 'https://blog.naver.com/sample', website_url: 'http://law.example/a?b=1', threads_url: '' });
+assert.deepEqual(schema.validateMarketingProfile({ naver_blog_url: 'sample', naver_place_url: '정음 천안' }), { naver_blog_url: 'sample', naver_place_url: '정음 천안' });
+assert.throws(() => schema.validateMarketingProfile({ naver_blog_url: 'javascript:alert(1)' }), /네이버 블로그 주소를 확인/);
+for (const bad of [null, [], { unknown: 'x' }, { website_url: 'javascript:alert(1)' }, { website_url: 'mailto:a@law.example' }, { website_url: 'https://user:pw@law.example' }, { website_url: 'ftp://law.example' }, { ftp_host: 'x'.repeat(2001) }]) assert.throws(() => schema.validateMarketingProfile(bad));
 assert.deepEqual(schema.validateMarketingSecrets({ ftp_username: ' user ', ftp_password: ' password ' }), { ftp_username: 'user', ftp_password: 'password' });
 for (const bad of [null, [], { unknown: 'x' }, { ftp_password: 'x'.repeat(1001) }]) assert.throws(() => schema.validateMarketingSecrets(bad));
 assert.deepEqual(schema.validateClearSecrets(['ftp_password', 'ftp_password']), ['ftp_password']);

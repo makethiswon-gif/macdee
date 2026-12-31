@@ -62,6 +62,24 @@ export const MARKETING_FIELD_KEYS = MARKETING_PROFILE_SECTIONS.flatMap((section)
 export const MARKETING_SECRET_KEYS = MARKETING_CREDENTIAL_SECTIONS.flatMap((section) => section.fields.map((field) => field[0])) as MarketingSecretKey[];
 const URL_FIELDS = new Set<MarketingFieldKey>(MARKETING_FIELD_KEYS.filter((key) => key.endsWith("_url")));
 
+const FIELD_LABELS = Object.fromEntries(MARKETING_PROFILE_SECTIONS.flatMap((section) => section.fields.map((field) => [field[0], field[1]]))) as Record<MarketingFieldKey, string>;
+
+// 고객은 주소창에서 보이는 대로 'blog.naver.com/아이디'만 적는다. https:// 가 없으면 붙이고, 주소로 볼 수 없는 글은 적은 그대로 둔다.
+export function normalizeMarketingUrl(value: string): string {
+    const text = value.trim();
+    if (!text || /^[a-z][a-z0-9+.-]*:\/\//i.test(text)) return text;
+    const url = `https://${text.replace(/^\/+/, "")}`;
+    return isMarketingUrl(url) ? url : text;
+}
+
+function isMarketingUrl(value: string): boolean {
+    if (/\s/.test(value)) return false;
+    try {
+        const url = new URL(value);
+        return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password && url.hostname.includes(".");
+    } catch { return false; }
+}
+
 function object(value: unknown, label: string): Record<string, unknown> {
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${label} 형식이 올바르지 않습니다.`);
     return value as Record<string, unknown>;
@@ -82,10 +100,10 @@ export function validateMarketingProfile(value: unknown): MarketingProfile {
     const result = cleanValues(value, MARKETING_FIELD_KEYS, "접속 정보", 2000) as MarketingProfile;
     for (const [key, value] of Object.entries(result) as [MarketingFieldKey, string][]) {
         if (!value || !URL_FIELDS.has(key)) continue;
-        try {
-            const url = new URL(value);
-            if (!["http:", "https:"].includes(url.protocol)) throw new Error();
-        } catch { throw new Error("주소는 http:// 또는 https://로 시작해 주세요."); }
+        const url = normalizeMarketingUrl(value);
+        // 주소는 선택 입력이라 형식이 조금 달라도 아이디·비밀번호 저장을 막지 않는다. javascript: 같은 다른 종류의 링크만 거절한다.
+        if (!isMarketingUrl(url) && /^[a-z][a-z0-9+.-]*:/i.test(url)) throw new Error(`${FIELD_LABELS[key]}를 확인해 주세요. 예: blog.naver.com/아이디`);
+        result[key] = url;
     }
     return result;
 }

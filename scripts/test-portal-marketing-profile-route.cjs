@@ -36,6 +36,7 @@ class Query {
 }
 Module._load = function (name, parent, isMain) {
     if (name === 'server-only') return {};
+    if (name === '@/lib/portal-notify') return { notifyPortalInput() {}, clip: (text) => text }; // 메일 알림은 요청 밖에서 돌 수 없다
     if (name === '@/lib/portal-auth') return { getPortalSession: () => session };
     if (name === '@/lib/supabase/server') return { createServiceClient: () => ({ from(table) { assert.equal(table, 'portal_marketing_profiles'); return new Query(); } }) };
     return originalLoad.call(this, name, parent, isMain);
@@ -75,6 +76,14 @@ async function json(response) { return { status: response.status, body: await re
     assert.deepEqual(vault.decryptPortalCredentials(firmA, rows[0].credentials_encrypted), { ftp_password: 'A-replaced' });
     assert.ok(!JSON.stringify(result.body).includes('A-replaced'));
     assert.equal((await profileRoute.PATCH(req('PATCH', { profile: { website_url: 'javascript:bad' } }))).status, 400);
+
+    // 주소 없이 아이디·비밀번호만 저장
+    for (const profile of [undefined, {}, { naver_blog_url: '', naver_place_url: '' }]) {
+        result = await json(await profileRoute.PATCH(req('PATCH', { ...(profile ? { profile } : {}), secrets: { naver_id: 'fixture-id', naver_password: 'fixture-pw' } })));
+        assert.equal(result.status, 200);
+        assert.equal(result.body.secretPresence.naver_id, true);
+        assert.equal(result.body.secretPresence.naver_password, true);
+    }
 
     session = { role: 'admin', firmId: null };
     result = await json(await revealRoute.POST(req('POST', { firmId: firmB, keys: ['ftp_password'] })));

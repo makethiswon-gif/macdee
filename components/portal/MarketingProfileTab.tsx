@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
     MARKETING_CREDENTIAL_SECTIONS, MARKETING_PROFILE_SECTIONS, MARKETING_SECRET_KEYS, NAVER_ACCOUNT_SLOTS,
-    emptySecretPresence, type MarketingFieldKey, type MarketingProfile,
+    emptySecretPresence, normalizeMarketingUrl, type MarketingFieldKey, type MarketingProfile,
     type MarketingSecretKey, type MarketingSecretPresence, type MarketingSecrets,
 } from "@/lib/portal-marketing-profile";
 
@@ -131,16 +131,17 @@ export default function MarketingProfileTab({ role, firmQuery, activeFirmId, not
 
     const renderField = (key: MarketingFieldKey, label: string, type: string, placeholder?: string) => (
         <div key={key}>
-            <label htmlFor={`marketing-${key}`} className="block text-[12.5px] font-medium mb-2">{label}</label>
-            <input id={`marketing-${key}`} className="pt-input w-full" type={type} maxLength={2000} placeholder={placeholder} value={profile[key] ?? ""} onChange={(event) => setProfileValue(key, event.target.value)} />
+            <label htmlFor={`marketing-${key}`} className="block text-[12.5px] font-medium mb-2">{label}{type === "url" && <span className="font-normal opacity-60"> (선택)</span>}</label>
+            <input id={`marketing-${key}`} className="pt-input w-full" type="text" inputMode={type === "url" ? "url" : undefined} autoComplete="off" autoCapitalize={type === "url" ? "none" : undefined} spellCheck={false} maxLength={2000} placeholder={placeholder} value={profile[key] ?? ""} onChange={(event) => setProfileValue(key, event.target.value)} onBlur={type === "url" ? (event) => setProfileValue(key, normalizeMarketingUrl(event.target.value)) : undefined} />
         </div>
     );
     const renderSecret = (key: MarketingSecretKey, label: string) => {
         const hasStored = presence[key];
         const stored = hasStored && !clearSecrets.includes(key);
+        const isPassword = key.endsWith("_password"); // 아이디는 맞게 적었는지 보이게 둔다
         return <div key={key}>
             <div className="flex items-center justify-between gap-2 mb-2"><label htmlFor={`secret-${key}`} className="text-[12.5px] font-medium">{label}</label>{hasStored && <button type="button" className="text-[10.5px] underline underline-offset-2" onClick={() => toggleClear(key)}>{clearSecrets.includes(key) ? "삭제 취소" : "저장값 삭제"}</button>}</div>
-            {role === "admin" && revealed[key] ? <div className="pt-input flex items-center justify-between gap-2"><code className="min-w-0 break-all text-[12px]">{revealed[key]}</code><button type="button" className="shrink-0 text-[11px] underline" onClick={() => { void navigator.clipboard.writeText(revealed[key]!); notify("계정 정보를 복사했습니다."); }}>복사</button></div> : <input id={`secret-${key}`} className="pt-input w-full" type="password" autoComplete="new-password" maxLength={1000} placeholder={stored ? "저장됨 · 새 값 입력 시 교체" : "입력"} value={secretDraft[key] ?? ""} onChange={(event) => setSecretValue(key, event.target.value)} />}
+            {role === "admin" && revealed[key] ? <div className="pt-input flex items-center justify-between gap-2"><code className="min-w-0 break-all text-[12px]">{revealed[key]}</code><button type="button" className="shrink-0 text-[11px] underline" onClick={() => { void navigator.clipboard.writeText(revealed[key]!); notify("계정 정보를 복사했습니다."); }}>복사</button></div> : <input id={`secret-${key}`} className="pt-input w-full" type={isPassword ? "password" : "text"} autoComplete={isPassword ? "new-password" : "off"} autoCapitalize="none" spellCheck={false} maxLength={1000} placeholder={stored ? "저장됨 · 새 값 입력 시 교체" : "입력"} value={secretDraft[key] ?? ""} onChange={(event) => setSecretValue(key, event.target.value)} />}
             {clearSecrets.includes(key) && <p className="text-[11px] mt-1" style={{ color: "var(--mt-stamp)" }}>저장하면 이 값이 삭제됩니다.</p>}
         </div>;
     };
@@ -153,7 +154,7 @@ export default function MarketingProfileTab({ role, firmQuery, activeFirmId, not
                 <div className="absolute top-0 left-0 h-1" style={{ width: `${Math.round((completed / MARKETING_PROFILE_SECTIONS.length) * 100)}%`, background: "var(--mt-accent)", transition: "width .25s ease" }} />
                 <p className="mt-en mt-label" style={{ color: "var(--mt-accent)" }}>Marketing Workspace</p>
                 <h2 className="mt-serif text-[22px] sm:text-[26px] font-semibold mt-3">필요한 계정만 남겨 주세요.</h2>
-                <p className="mt-body text-[13px] mt-3 max-w-[680px]">홈페이지·네이버·Instagram·Threads의 접속 주소, 아이디, 비밀번호만 입력하면 끝입니다.</p>
+                <p className="mt-body text-[13px] mt-3 max-w-[680px]">홈페이지·네이버·Instagram·Threads의 아이디와 비밀번호만 입력해도 저장됩니다. 주소는 아는 것만 적어 주세요.</p>
                 <div className="flex flex-wrap gap-2 mt-5">
                     <span className="pt-pill pt-pill-blue">{completed} / {MARKETING_PROFILE_SECTIONS.length}개 계정 입력</span>
                     {updatedAt && <span className="pt-pill">최근 저장 {new Date(updatedAt).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" })}</span>}
@@ -164,7 +165,7 @@ export default function MarketingProfileTab({ role, firmQuery, activeFirmId, not
 
             <aside className="p-5 mb-6 text-[12.5px] leading-6 border" style={{ borderColor: "var(--mt-line)", background: "color-mix(in srgb, var(--mt-accent) 5%, transparent)" }}>
                 <strong className="block text-[13px] mb-1">계정 공유 전 확인</strong>
-                관리자 초대가 가능한 서비스는 초대를 우선 사용해 주세요. 입력한 비밀번호는 암호화되며 저장 후 화면에 다시 표시되지 않습니다.
+                관리자 초대가 가능한 서비스는 초대를 우선 사용해 주세요. 입력한 아이디와 비밀번호는 암호화되며 저장 후 화면에 다시 표시되지 않습니다.
             </aside>
 
             {error && <div role="alert" className="pt-card p-4 mb-5 text-[13px]" style={{ color: "var(--mt-stamp)" }}>{error}</div>}
@@ -213,7 +214,7 @@ export default function MarketingProfileTab({ role, firmQuery, activeFirmId, not
                 })}
 
                 <div className="sticky bottom-4 z-10 pt-card p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-                    <p className="mt-body text-[11.5px]">입력한 비밀번호는 저장 후 화면에서 사라집니다.</p>
+                    <p className="mt-body text-[11.5px]">입력한 아이디와 비밀번호는 저장 후 화면에서 사라집니다.</p>
                     <button type="submit" className="pt-btn min-w-[160px]">{saving ? "암호화해 저장 중…" : "마케팅 정보 저장 →"}</button>
                 </div>
             </fieldset>
