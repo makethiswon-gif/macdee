@@ -30,7 +30,7 @@ const { coverBriefInstruction } = require('../lib/blog-cover-brief.ts');
     assert.equal(cover.thumbnailStyle(who('mmlk8qh6gqq9l', '유지은')), 'band');
     assert.equal(cover.thumbnailStyle(who('mmkfnvun052ja', '이정도')), 'band');
     assert.equal(cover.thumbnailStyle(who('mqaaoypk621p6', '김정웅')), 'fullbleed');
-    assert.equal(cover.thumbnailStyle(who('mrvn35u3cxprq', '법무법인', '법무법인 정음 천안사무소')), 'fullbleed');
+    assert.equal(cover.thumbnailStyle(who('mrvn35u3cxprq', '법률사무소', '법률사무소 정음')), 'fullbleed');
     const unknown = cover.thumbnailStyle(who('new-lawyer-1', '홍길동'));
     assert.equal(cover.thumbnailStyle(who('new-lawyer-1', '홍길동')), unknown, '배정 없는 변호사도 늘 같은 조판');
     const pool = new Set(Array.from({ length: 40 }, (_, i) => cover.thumbnailStyle(who(`x-${i}`, '무명'))));

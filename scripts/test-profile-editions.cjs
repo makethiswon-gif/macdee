@@ -14,8 +14,8 @@ const { blogPhoneContact } = require("../lib/blog-contact.ts");
 const ids = ["mmlhi2x25zu2h", "mmswe2dmpr95z", "mmlk8qh6gqq9l", "mmkfnvun052ja", "mmkc1ylfhv1t6", "mmlg8fcm9bdgl", "mqaaoypk621p6", "mse8rx0bkl9f0", "mpatjgph1tnl5", "mrvn35u3cxprq"];
 const photo = createCanvas(500, 700); photo.getContext("2d").fillRect(80, 80, 340, 600);
 const dataUrl = photo.toDataURL("image/png");
-const fakeProfiles = PROFILE_EDITIONS.map((e, i) => ({ id: ids[i], lawyerName: e.owner.startsWith("법무법인") ? "법무법인" : e.owner,
-    officeName: e.owner.startsWith("법무법인") ? e.owner : "법률사무소", jobTitle: "변호사", phone: "02-1234-5678", website: "https://example.com", brandColor: "#080808", profileImages: [dataUrl], officeImages: [], logoImage: "" }));
+const fakeProfiles = PROFILE_EDITIONS.map((e, i) => ({ id: ids[i], lawyerName: /^(법무법인|법률사무소)/.test(e.owner) ? e.owner.split(" ")[0] : e.owner,
+    officeName: /^(법무법인|법률사무소)/.test(e.owner) ? e.owner : "법률사무소", jobTitle: "변호사", phone: "02-1234-5678", website: "https://example.com", brandColor: "#080808", profileImages: [dataUrl], officeImages: [], logoImage: "" }));
 const source = "상담 전에 계약서와 거래 내역을 정리해야 합니다.";
 const planFor = (p) => ({ version: "visual-plan-v11", sourceHash: sourceHash("자료 확인", source), question: "어떤 자료가 필요한가요?", thesis: "계약서와 거래 내역을 정리합니다.",
     setFormat: PROFILE_SET_FORMAT, publicationEdition: profileEdition(p).id, layoutRecipe: profileEdition(p).cover,

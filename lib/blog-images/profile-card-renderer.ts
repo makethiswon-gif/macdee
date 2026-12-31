@@ -71,7 +71,8 @@ export async function renderProfileCard(opts: BriefRenderOptions): Promise<BlogI
         } catch { warnings.push("로고 대신 등록된 사무소명을 표시했습니다."); }
     };
     const brand = profile.officeName || name;
-    const compactName = name.startsWith("법무법인") ? name.replace(" 천안사무소", "\n천안사무소") : `${name} 변호사`;
+    const firmName = /^(법무법인|법률사무소)/.test(name);
+    const compactName = firmName ? name.replace(" 천안사무소", "\n천안사무소") : `${name} 변호사`;
     if (card.type === "info") {
         const photo = await loadImage(await sharp(await readBrandAsset(profile.profileImages[0]), { limitInputPixels: 24_000_000 }).rotate().png().toBuffer());
         const facts = proof!.facts.slice(0, 2).map((f) => f.text);
@@ -80,20 +81,20 @@ export async function renderProfileCard(opts: BriefRenderOptions): Promise<BlogI
             rect(c, 0, 0, 248, H, accent);
             text("주요\n경력", 40, 84, 168, 53, paper, "sans", 1.32);
             await logo(298, 74);
-            const nh = text(compactName, 298, 218, 826, name.startsWith("법무법인") ? 64 : 86, ink, "sans", 1.25);
+            const nh = text(compactName, 298, 218, 826, firmName ? 64 : 86, ink, "sans", 1.25);
             d.picture(c, photo, 298, 250 + nh, 826, Math.max(360, 640 - nh), "contain");
             factX = 298; factY = 950; factW = 826;
         } else if (edition.proof === "nameplate") {
             text(brand, P, 80, 760, 32, MUTED, "label");
             rule(c, P, 156, W - P * 2, accent, 3);
-            const nh = text(compactName, P, 214, W - P * 2, name.startsWith("법무법인") ? 68 : 92, ink, "serif", 1.25);
+            const nh = text(compactName, P, 214, W - P * 2, firmName ? 68 : 92, ink, "serif", 1.25);
             d.picture(c, photo, P, 280 + nh, 474, 560, "contain");
             text("주요 경력", 620, 365 + nh, 490, 31, accent, "label");
             text(facts[0], 620, 440 + nh, 490, 48, ink, "label", 1.48);
             factY = 1145; facts.shift();
         } else if (edition.proof === "folio") {
             await logo(P, 70);
-            const nh = text(compactName, P, 220, W - P * 2, name.startsWith("법무법인") ? 66 : 88, ink, "serif", 1.28);
+            const nh = text(compactName, P, 220, W - P * 2, firmName ? 66 : 88, ink, "serif", 1.28);
             rule(c, P, 245 + nh, W - P * 2, accent, 3);
             d.picture(c, photo, P, 290 + nh, W - P * 2, 540, "contain");
             factY = 1020;

@@ -42,7 +42,7 @@ export const AUTOPOST_LAWYERS: AutopostLawyer[] = [
         focus: [{ field: "이혼/가사", seeds: DIVORCE_SEEDS }],
     },
     {
-        key: "jeongeum", slug: "lawandlow-5zyc", label: "강윤석 변호사 · 법무법인 정음", area: "천안",
+        key: "jeongeum", slug: "lawandlow-5zyc", label: "강윤석 변호사 · 법률사무소 정음", area: "천안",
         focus: [
             { field: "이혼/가사", seeds: DIVORCE_SEEDS },
             { field: "상속", seeds: ["상속포기와 한정승인", "특별한정승인", "유류분 반환청구", "상속재산분할 협의·심판", "유언장 효력", "부모님 빚 상속", "증여 재산과 유류분"] },

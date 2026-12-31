@@ -60,7 +60,7 @@ export const PROFILE_EDITIONS: readonly ProfileEdition[] = [
         fact("대표·파트너변호사가 직접 상담", "https://lawfirmyouon.com/FAQ", "모든 상담은 대표 변호사 및 파트너변호사가 직접 진행합니다."),
         fact("서로 다른 업무 영역을 맡은 변호사들의 협력적 검토", "https://lawfirmyouon.com/ABOUT"),
     ] },
-    { id: "jeongeum-202609-v1", owner: "법무법인 정음 천안사무소", cover: "caption-rail", thumbnail: "fullbleed", proof: "nameplate", accent: "#374B8A", label: "정음 / 로컬 저널", facts: [
+    { id: "jeongeum-202609-v1", owner: "법률사무소 정음", cover: "caption-rail", thumbnail: "fullbleed", proof: "nameplate", accent: "#374B8A", label: "정음 / 로컬 저널", facts: [
         fact("강윤석 변호사 · 제5회 변호사시험", "https://daejeonbar.or.kr/sub06/s0601.php?code=&mode=view&page=1&seq=617&xml=", "강윤석 / 법무법인 정음 천안분사무소 / 변호사시험 5회"),
         fact("강윤석 변호사 · 서울시립대학교·충북대학교 법학전문대학원", "https://daejeonbar.or.kr/sub06/s0601.php?code=&mode=view&page=1&seq=617&xml="),
     ] },
@@ -75,7 +75,7 @@ export function profileEdition(profile: Pick<EditorialProfile, "id" | "lawyerNam
     const prefix = assignments[profile.id];
     const edition = PROFILE_EDITIONS.find((e) => e.id === `${prefix}-202609-v1`);
     if (!edition) return undefined;
-    const owner = edition.owner.startsWith("법무법인") ? profile.officeName : profile.lawyerName;
+    const owner = /^(법무법인|법률사무소)/.test(edition.owner) ? profile.officeName : profile.lawyerName;
     return normalized(owner) === normalized(edition.owner) ? edition : undefined;
 }
 export function fixedCredentialProof(profile: EditorialProfile): CredentialProof | undefined {

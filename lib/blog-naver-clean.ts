@@ -22,7 +22,7 @@ export interface NaverFirmStyle {
 export const NAVER_FIRM_STYLES: NaverFirmStyle[] = [
     { id: "default", label: "기본 (검정·버건디)", labelBg: "#000000", accent: "#700001" },
     { id: "yangyoung", label: "양영앤정훈", labelBg: "#ba0000", accent: "#ba0000" },
-    { id: "jeongeum", label: "법무법인 정음", labelBg: "#003960", accent: "#003960" },
+    { id: "jeongeum", label: "법률사무소 정음", labelBg: "#003960", accent: "#003960" },
     { id: "calla", label: "카라", labelBg: "#00756a", accent: "#00756a" },
     { id: "junil", label: "법률사무소 준일", labelBg: "#004e6a", accent: "#004e6a" },
     { id: "geunal", label: "그날 이지은", labelBg: "#823f00", accent: "#823f00" },
