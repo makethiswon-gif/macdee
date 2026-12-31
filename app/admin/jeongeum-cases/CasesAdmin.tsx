@@ -95,7 +95,7 @@ export default function CasesAdmin({ topics, site }: { topics: JeTopic[]; site: 
                 <div className="space-y-5">
                     <div className="rounded-2xl border border-slate-200 bg-white p-5">
                         <p className="text-sm font-semibold text-slate-700">함께 나올 페이지</p>
-                        <p className="mt-1 text-sm leading-relaxed text-slate-500">첫 화면, 성공사례, {FIELD_NAMES[field]} 페이지에는 자동으로 나옵니다. 상세 페이지는 내용을 보고 골라 두었고, 눌러서 바꿀 수 있습니다.</p>
+                        <p className="mt-1 text-sm leading-relaxed text-slate-500">성공사례와 {FIELD_NAMES[field]} 페이지에는 자동으로 나옵니다. 첫 화면에는 사진이 있는 사례만 나옵니다. 상세 페이지는 내용을 보고 골라 두었고, 눌러서 바꿀 수 있습니다.</p>
                         {!topics.length && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">홈페이지의 상세 페이지 목록을 읽지 못했습니다. 새로 고쳐 주세요.</p>}
                         {[field, ...Object.keys(FIELD_NAMES).filter((f) => f !== field)].map((f, i) => {
                             const ts = topics.filter((t) => t.field === f);
@@ -124,7 +124,7 @@ export default function CasesAdmin({ topics, site }: { topics: JeTopic[]; site: 
                     <button onClick={() => open()} className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white"><Plus className="h-4 w-4" />새 사례</button>
                 </div>
             </div>
-            <p className="mb-6 text-[15px] text-slate-500">사례를 올리면 첫 화면, 성공사례, 업무분야, 상세 업무분야 페이지에 함께 나옵니다.</p>
+            <p className="mb-6 text-[15px] text-slate-500">사례를 올리면 성공사례, 업무분야, 상세 업무분야 페이지에 함께 나옵니다. 사진이 있으면 첫 화면에도 나옵니다.</p>
             {!items ? <Loader2 className="mx-auto mt-20 h-6 w-6 animate-spin text-slate-400" /> : <>
                 <div className="mb-4 flex flex-wrap gap-1.5">{["전체", ...Object.keys(CATS).filter((c) => items.some((x) => x.cat === c))].map((c) => <button key={c} onClick={() => setCat(c)} aria-pressed={cat === c} className={`rounded-full border px-3.5 py-1.5 text-sm ${cat === c ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 text-slate-600"}`}>{c} {c === "전체" ? items.length : items.filter((x) => x.cat === c).length}</button>)}</div>
                 <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
