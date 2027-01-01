@@ -82,7 +82,7 @@ export const CASES: CaseStudy[] = [
     // AI 인용은 내부 모니터링 기준. 특정을 피하려 일부 정보는 일반화했다.
     {
         id: "seoul-family-02",
-        field: "서울 가사·상속 전문 법률사무소 K",
+        field: "서울 가사·상속 법률사무소 K",
         label: "CASE 02",
         before: [
             "변호사 1인의 작은 개인 사무소",
