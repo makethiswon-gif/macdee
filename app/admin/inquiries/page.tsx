@@ -1,10 +1,18 @@
-import { createAdminClient } from "@/lib/supabase/server";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { verifyAdminTokenValue } from "@/lib/admin-auth";
+import { createServiceClient } from "@/lib/supabase/server";
 import { format } from "date-fns";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminInquiriesPage() {
-    const supabase = await createAdminClient();
+    // 서버에서 그리는 화면이라 레이아웃(브라우저)의 로그인 확인만으로는 막히지 않는다.
+    // 문의자의 연락처가 HTML 에 실리므로 DB 를 읽기 전에 관리자부터 확인한다.
+    const adminToken = (await cookies()).get("admin_token")?.value;
+    if (!adminToken || !verifyAdminTokenValue(adminToken)) redirect("/admin");
+
+    const supabase = createServiceClient();
 
     const { data: inquiries, error } = await supabase
         .from("inquiries")

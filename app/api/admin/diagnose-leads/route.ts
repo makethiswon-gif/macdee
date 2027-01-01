@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
 
 const SUBJECT = "무료 AI 진단 신청";
@@ -8,7 +8,7 @@ const SUBJECT = "무료 AI 진단 신청";
 export async function GET(request: Request) {
     if (!verifyAdmin(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const supabase = await createAdminClient();
+    const supabase = createServiceClient();
     const { data, error } = await supabase
         .from("inquiries")
         .select("id, name, firm, phone, email, message, status, created_at")
@@ -45,7 +45,7 @@ export async function PATCH(request: Request) {
     const { id, status } = await request.json();
     if (!id || !status) return NextResponse.json({ error: "id와 status가 필요합니다." }, { status: 400 });
 
-    const supabase = await createAdminClient();
+    const supabase = createServiceClient();
     const { error } = await supabase.from("inquiries").update({ status }).eq("id", id);
     if (error) return NextResponse.json({ error: "업데이트 실패" }, { status: 500 });
 
