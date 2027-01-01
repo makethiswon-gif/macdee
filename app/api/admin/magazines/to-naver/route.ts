@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
 import { extractClaudeText } from "@/lib/ai/claude-text";
 import { SONNET_MODEL, WRITING_EFFORT } from "@/lib/ai/models";
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
         const apiKey = process.env.ANTHROPIC_API_KEY;
         if (!apiKey) return NextResponse.json({ error: "ANTHROPIC_API_KEY가 없습니다." }, { status: 500 });
 
-        const supabase = await createAdminClient();
+        const supabase = createServiceClient();
 
         // 대상 매거진 — 지정이 없으면 아직 네이버로 안 보낸 최신 글
         let query = supabase

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
 import { extractClaudeText } from "@/lib/ai/claude-text";
 import { BLOG_WRITING_MODEL, lightCall } from "@/lib/ai/models";
@@ -154,7 +154,7 @@ export async function POST(request: Request) {
         // 구독을 골랐는데 작업기가 꺼져 있으면 기본 후보로 조용히 대신하지 않고 알린다.
         if (engine === "subscription") await assertSubscriptionReady();
 
-        const supabase = await createAdminClient();
+        const supabase = createServiceClient();
 
         const { data: profile, error: pErr } = await supabase
             .from("blog_profiles")

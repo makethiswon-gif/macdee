@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
 
 
@@ -10,7 +10,7 @@ export async function GET(request: Request) {
     }
 
     try {
-        const supabase = await createAdminClient();
+        const supabase = createServiceClient();
 
         // Get all stats in parallel
         const [

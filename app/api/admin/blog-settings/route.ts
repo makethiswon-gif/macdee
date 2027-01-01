@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
 import { getWritingDNA } from "@/lib/blog-writing-dna";
 
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     }
 
     try {
-        const supabase = await createAdminClient();
+        const supabase = createServiceClient();
 
         // lawyer_id 는 마이그레이션 014 이후에만 존재 — 없으면 빼고 다시 읽는다
         const BASE_COLS =
@@ -104,7 +104,7 @@ export async function PATCH(request: Request) {
             patch.fields = list.map((f: string) => String(f).trim()).filter(Boolean);
         }
 
-        const supabase = await createAdminClient();
+        const supabase = createServiceClient();
         const { error } = await supabase.from("blog_profiles").update(patch).eq("id", id);
         if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 

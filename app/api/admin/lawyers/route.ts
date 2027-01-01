@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminClient, createServiceClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { createClient as createDirectClient } from "@supabase/supabase-js";
 import { verifyAdminToken } from "@/lib/admin-auth";
 import { AdminLawyerError, createLawyerAccount, validateNewLawyer } from "@/lib/admin-lawyer-create";
@@ -12,7 +12,7 @@ export async function GET(request: Request) {
     }
 
     try {
-        const supabase = await createAdminClient();
+        const supabase = createServiceClient();
         const url = new URL(request.url);
         const page = parseInt(url.searchParams.get("page") || "1");
         const limit = 20;
@@ -146,7 +146,7 @@ export async function DELETE(request: Request) {
             return NextResponse.json({ error: "id가 필요합니다." }, { status: 400 });
         }
 
-        const supabase = await createAdminClient();
+        const supabase = createServiceClient();
         const { data: lawyer, error: fetchErr } = await supabase
             .from("lawyers")
             .select("id, user_id, name")

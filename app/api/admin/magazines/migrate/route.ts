@@ -1,4 +1,4 @@
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { scrapeUrl } from "@/lib/ai/blog-scraper";
 import { getContentGenerator, type AIMessage } from "@/lib/ai/providers";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
         return new Response(JSON.stringify({ error: "URL 목록이 필요합니다." }), { status: 400 });
     }
 
-    const supabase = await createAdminClient();
+    const supabase = createServiceClient();
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
         async start(controller) {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
 import { SITE_SYNC_CHANNEL } from "@/lib/public-content";
 import { refreshLawyerBlog } from "@/lib/lawyer-blog-cache";
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
         const { postId } = await request.json();
         if (!postId) return NextResponse.json({ error: "postId required" }, { status: 400 });
 
-        const supabase = await createAdminClient();
+        const supabase = createServiceClient();
 
         const { data: post, error: postErr } = await supabase
             .from("blog_posts")

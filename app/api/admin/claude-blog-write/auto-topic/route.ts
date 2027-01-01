@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { validProfileId } from "@/lib/blog-strengths";
 import { autoTopicContent, collectSuggestions, naverRecentTitles, pickAutoTopic, seedTerms } from "@/lib/blog-auto-topic";
 
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
         let officeName = "";
         let recentTitles: string[] = [];
         if (profileId) {
-            const db = await createAdminClient();
+            const db = createServiceClient();
             const [{ data: profile }, { data: recent }] = await Promise.all([
                 db.from("blog_profiles").select("office_name, specialty, fields, naver_blog_id").eq("id", profileId).single(),
                 db.from("blog_posts").select("title").eq("profile_id", profileId).order("created_at", { ascending: false }).limit(30),

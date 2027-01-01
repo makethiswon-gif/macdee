@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
 
 // referrer로 AI 플랫폼 유입 분류 (AI 인용 → 클릭 유입)
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     }
 
     try {
-        const supabase = await createAdminClient();
+        const supabase = createServiceClient();
         const { searchParams } = new URL(request.url);
         const days = parseInt(searchParams.get("days") || "30");
 

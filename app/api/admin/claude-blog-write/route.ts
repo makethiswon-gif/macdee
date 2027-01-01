@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
 import { polishBlogBody } from "@/lib/ai/blog-polish";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { getWritingDNA, dnaDirective, HEADING_PLAIN_RULE } from "@/lib/blog-writing-dna";
 import { appendBlogPhoneContact, blogPhoneContact } from "@/lib/blog-contact";
 import { validProfileId } from "@/lib/blog-strengths";
@@ -92,7 +92,7 @@ export async function POST(request: Request) {
             if (!validProfileId(profileId)) {
                 return NextResponse.json({ error: "변호사 선택을 확인해주세요." }, { status: 400 });
             }
-            const db = await createAdminClient();
+            const db = createServiceClient();
             const { data: recent, error } = await db.from("blog_posts").select("title, body").eq("profile_id", profileId).order("created_at", { ascending: false }).limit(20);
             if (error) throw new StrengthStoreError("최근 원고를 읽지 못했습니다.");
             recentBodies = (recent || []).map((p) => p.body || "");
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
 
         if (profileId) {
             try {
-                const supabase = await createAdminClient();
+                const supabase = createServiceClient();
                 const { data: profile, error: profileError } = await supabase
                     .from("blog_profiles")
                     .select("id, dna_salt, lawyer_name, office_name, specialty, brand_lines, phone, brand_color, website")

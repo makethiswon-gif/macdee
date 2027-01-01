@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
 import { postToThreads } from "@/lib/threads/post";
 import { generateThreadsCaption } from "@/lib/threads/caption";
@@ -38,7 +38,7 @@ function slugify(text: string): string {
 export async function GET(request: Request) {
     if (!verifyAdmin(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const supabase = await createAdminClient();
+    const supabase = createServiceClient();
     const url = new URL(request.url);
     const page = parseInt(url.searchParams.get("page") || "1");
     const status = url.searchParams.get("status") || "";
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
     if (!verifyAdmin(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     try {
-        const supabase = await createAdminClient();
+        const supabase = createServiceClient();
         const body = await request.json();
         const { title, excerpt, body: content, category, tags, meta_title, meta_description, status, cover_image_url } = body;
 
@@ -112,7 +112,7 @@ export async function PATCH(request: Request) {
     if (!verifyAdmin(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     try {
-        const supabase = await createAdminClient();
+        const supabase = createServiceClient();
         const body = await request.json();
         const { id, ...updates } = body;
 
@@ -167,7 +167,7 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
     if (!verifyAdmin(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const supabase = await createAdminClient();
+    const supabase = createServiceClient();
     const url = new URL(request.url);
     const id = url.searchParams.get("id");
     if (!id) return NextResponse.json({ error: "id가 필요합니다." }, { status: 400 });

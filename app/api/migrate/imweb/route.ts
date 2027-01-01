@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { verifyAdminToken } from "@/lib/admin-auth";
 import * as cheerio from "cheerio";
 
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const supabase = await createAdminClient();
+    const supabase = createServiceClient();
     const { searchParams } = new URL(request.url);
     const queryIdx = searchParams.get('idx');
     

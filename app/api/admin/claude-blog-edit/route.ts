@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyAdminToken as verifyAdmin } from "@/lib/admin-auth";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/server";
 import { getWritingDNA } from "@/lib/blog-writing-dna";
 import { validProfileId } from "@/lib/blog-strengths";
 import { paidAttempt, paidId, paidJsonRequest, PaidOperationError } from "@/lib/blog-images/paid-operation";
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
         if (!target) return NextResponse.json({ error: "지정한 범위를 원고에서 찾지 못했습니다." }, { status: 400 });
         let styleLine = "";
         if (validProfileId(body.profileId)) {
-            const db = await createAdminClient();
+            const db = createServiceClient();
             const { data: profile } = await db.from("blog_profiles").select("id, dna_salt").eq("id", body.profileId).single();
             if (profile) {
                 const dna = getWritingDNA(profile.id as string, (profile.dna_salt as string) || "", title);
