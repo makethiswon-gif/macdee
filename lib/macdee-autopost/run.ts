@@ -22,6 +22,7 @@ import { estimateUsd } from "@/lib/ai/pricing";
 import { makeSlug } from "@/lib/slug";
 import { refreshLawyerBlog } from "@/lib/lawyer-blog-cache";
 import { submitIndexNow } from "@/lib/indexnow";
+import { officeSpecialtyClaims } from "@/lib/ad-rule-office";
 import { AUTOPOST_LAWYERS, SLOTS_PER_DAY, focusFor, intentFor, slotOpensAt, type AutopostLawyer } from "./roster";
 import {
     ARTICLE_SCHEMA, REVIEW_SCHEMA, REVIEWER_SYSTEM, WRITER_SYSTEM, reviewerUserMessage, writerUserMessage,
@@ -426,7 +427,7 @@ export function composeContent(a: WrittenArticle, todayLabel: string) {
         ...(faq.length ? ["## 자주 묻는 질문", ...faq.map((f) => `### ${f.q}\n${f.a}`)] : []),
         `*${todayLabel} 기준 법령과 실무를 바탕으로 한 일반 정보입니다. 구체적인 사건은 사실관계에 따라 결론이 달라질 수 있습니다.*`,
     ].join("\n\n");
-    const tags = [...new Set([a.primary_keyword, ...(a.keywords || [])].map((t) => (t || "").trim()).filter((t) => t && t.length <= 30))].slice(0, 8);
+    const tags = [...new Set([a.primary_keyword, ...(a.keywords || [])].map((t) => (t || "").trim()).filter((t) => t && t.length <= 30 && !officeSpecialtyClaims(t).length))].slice(0, 8);
     const meta = (a.meta_description || "").trim().slice(0, 155);
     return { title: a.title.trim(), body, meta, tags, faq };
 }
@@ -443,7 +444,10 @@ const AD_RISK: { label: string; pattern: RegExp }[] = [
 ];
 
 export function adRisks(text: string): string[] {
-    return AD_RISK.filter((r) => r.pattern.test(text)).map((r) => r.label);
+    const risks = AD_RISK.filter((r) => r.pattern.test(text)).map((r) => r.label);
+    const office = officeSpecialtyClaims(text);
+    if (office.length) risks.push(`사무소의 '전담·특화' 표기("${office[0].slice(0, 60)}")`);
+    return risks;
 }
 
 /** 검수자의 고침을 그대로 적용한다. 원문에 없는 before 는 건너뛴다. */

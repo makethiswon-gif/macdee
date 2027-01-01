@@ -1,3 +1,4 @@
+import { officeSpecialtyClaims } from "./ad-rule-office";
 import { FINGERPRINT_PHRASES } from "./blog-repetition";
 import { ornateHeading, politeEndingHeading } from "./blog-writing-dna";
 
@@ -9,6 +10,8 @@ export function reviewBlogEditorial(title: string, body: string, recentBodies: s
     if (paragraphs.some((p) => recentBodies.filter((previous) => normalized(previous).includes(normalized(p))).length >= 2)) warnings.push("최근 원고 두 편 이상과 동일한 긴 문단이 있습니다. 이번 독자 상황에 맞는 정보를 확인해주세요.");
     if (/제가\s*(?:맡았던|수임한|담당한|승소한)|저희가\s*(?:승소|해결)한/.test(body)) warnings.push("실제 수임 경험으로 읽히는 표현이 있습니다. 제공·검수된 사례인지 확인해주세요.");
     if (/무조건|100\s*%\s*승소|승소\s*보장|반드시\s*승소/.test(title + body)) warnings.push("사건 결과를 보장하는 것으로 읽힐 수 있는 표현이 있습니다.");
+    const office = officeSpecialtyClaims(`${title}\n${body}`);
+    if (office.length) warnings.push(`사무소에 '전담·특화'를 붙인 문장 ${office.length}개: "${office[0].slice(0, 60)}". 2027년 2월 17일부터 광고 규정 위반입니다. "○○ 사건을 주로 다루는"처럼 바꿔주세요.`);
     if (title.trim() && body.split(/\n/).filter((p) => normalized(p) === normalized(title)).length > 1) warnings.push("제목을 본문에서 반복하고 있습니다. 각 문단의 질문과 답을 구분해주세요.");
 
     // ── 2026-09-17 추가: 분량·마무리·반복 지문·근거 ──

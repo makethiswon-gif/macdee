@@ -7,6 +7,7 @@ import { appendBlogPhoneContact, blogPhoneContact } from "@/lib/blog-contact";
 import { validProfileId } from "@/lib/blog-strengths";
 import { StrengthStoreError } from "@/lib/blog-strengths-store";
 import { reviewBlogEditorial } from "@/lib/blog-editorial-review";
+import { OFFICE_SPECIALTY_RULE } from "@/lib/ad-rule-office";
 import { repetitionAvoidDirective } from "@/lib/blog-repetition";
 import { paidAttempt, paidBatchRequest, paidId, paidJsonRequest, PaidOperationError, type SupersededAttempt } from "@/lib/blog-images/paid-operation";
 import { BLOG_WRITING_MODEL, BLOG_EFFORT, lowerEffort } from "@/lib/ai/models";
@@ -243,6 +244,7 @@ ${profileId ? "- 상담용 전화번호와 tel: 링크는 서버가 등록된 �
 - 글의 마지막 문장에서 무언가를 확인하는 사람은 독자 자신이고, 변호사나 상담은 등장하지 않습니다.
 
 [⛔ 쓰지 않는 표현]
+- ${OFFICE_SPECIALTY_RULE}
 - "~에 대해 알아보겠습니다 / ~을 살펴보겠습니다", "이번 글에서는 / 지금까지 ~에 대해 / 오늘은 ~"
 - "결론적으로 / 마무리하며 / 종합해보면", "~하는 것이 중요합니다 / ~할 필요가 있습니다"
 - "~라고 할 수 있습니다 / ~라는 점에서 주목할 만합니다", "여러분", 물음표 연속("왜일까요? 무엇일까요?")

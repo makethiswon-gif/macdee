@@ -210,12 +210,12 @@ const LAWYERS = roster.AUTOPOST_LAWYERS.filter((l) => l.key !== 'ohseungjun').ma
 
     // 8) 검수자 뒤에도 광고 위험 표현이 남으면 보류
     reviewerReply = () => ({ verdict: 'publish', problems: [], fixes: [] });
-    writerReply = () => article({ title: '양영 원고 제목 충분히 길게 씁니다', answer_summary: '저희는 이혼 전문 변호사로서 무조건 승소를 돕습니다. 숙려기간 설명입니다.' });
+    writerReply = () => article({ title: '양영 원고 제목 충분히 길게 씁니다', answer_summary: '저희는 이혼 전문 변호사로서 무조건 승소를 돕습니다. 저희 사무소는 이혼 사건을 전담합니다. 숙려기간 설명입니다.' });
     at('2026-10-12T01:25:00Z'); // 10:25 — 양영(3번째) 칸 열림
     r = await run.runAutopost(deps());
     assert.equal(r.detail.key, 'yangyoung-jeonghun');
     r = await run.runAutopost(deps());
-    assert.match(r.detail.held, /광고 규정 위험 표현.*'전문' 표기.*결과 보장/);
+    assert.match(r.detail.held, /광고 규정 위험 표현.*'전문' 표기.*결과 보장.*사무소의 '전담·특화' 표기/);
 
     // 9) 원고 형식 문제(짧은 본문) → 그 시도 실패, 원고 저장 없음
     writerReply = () => article({ title: '이정도 짧은 원고', body: '## 하나\n짧다' });
@@ -293,6 +293,9 @@ const LAWYERS = roster.AUTOPOST_LAWYERS.filter((l) => l.key !== 'ohseungjun').ma
     assert.deepEqual(run.adRisks('법원은 전문가 감정 결과를 봅니다.'), []);
     assert.deepEqual(run.adRisks('의료 전문 변호사'), ["'전문' 표기"]);
     assert.deepEqual(run.adRisks('과실 100%로 본 판단'), []);
+    assert.match(run.adRisks('이혼 특화 로펌을 찾는다면').join(), /전담·특화.*이혼 특화 로펌/);
+    assert.deepEqual(run.adRisks('회생전담법원에 신청합니다. 양육을 전담한 배우자입니다.'), []);
+    assert.deepEqual(run.composeContent(article({ keywords: ['이혼 특화 로펌', '서울 이혼변호사'] }), '2027년 1월 1일').tags, ['협의이혼 숙려기간 재산', '서울 이혼변호사']);
 
     console.log('test-macdee-autopost: 모두 통과');
 })().catch((e) => { console.error(e); process.exit(1); });
